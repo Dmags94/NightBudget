@@ -1,0 +1,406 @@
+"use strict";
+
+const STORAGE_KEY = "nightBudget.v0.9.9.1";
+const OLD_KEYS = ["nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
+
+const loanPlans = {
+  none: { threshold: Infinity, rate: 0 },
+  plan1: { threshold: 2241.66, rate: 0.09 },
+  plan2: { threshold: 2448.75, rate: 0.09 },
+  plan4: { threshold: 2816.25, rate: 0.09 },
+  plan5: { threshold: 2083.33, rate: 0.09 },
+  postgraduate: { threshold: 1750, rate: 0.06 }
+};
+
+const defaults = {
+  page: "dashboard",
+  statusMonth: "2026-12",
+  paydayDate: "",
+  currentBalance: 0,
+  incomeMode: "manual",
+  monthlyIncome: 0,
+  shift: {
+    hourlyPay: 0,
+    hoursPerShift: 0,
+    shiftsPerMonth: 0,
+    sleepInsPerMonth: 0,
+    sleepInRate: 0,
+    overtimeHours: 0,
+    overtimeRate: 0
+  },
+  deductions: { enabled: true, taxRate: 20, pensionRate: 5, loanPlan: "none" },
+  bills: [],
+  savingsGoals: []
+};
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => document.querySelectorAll(selector);
+
+const el = {
+  pages: $$(".page"),
+  pageButtons: $$('[data-page]'),
+  currentMonth: $("#currentMonth"),
+  balance: $("#currentBalance"),
+  paydayDate: null,
+  incomePaydayDate: $("#incomePaydayDate"),
+  incomePaydayLabel: $("#incomePaydayLabel"),
+  incomePaydayError: $("#incomePaydayError"),
+  dashboardBalance: $("#dashboardBalance"),
+  dashboardUnpaid: $("#dashboardUnpaid"),
+  dashboardAfterUnpaid: $("#dashboardAfterUnpaid"),
+  dashboardPayday: $("#dashboardPayday"),
+  unpaidCaption: $("#unpaidCaption"),
+  upcomingBills: $("#upcomingBills"),
+  dashboardSavingsList: $("#dashboardSavingsList"),
+  gettingStarted: $("#gettingStarted"),
+  incomeModes: $$('input[name="incomeMode"]'),
+  manualIncomeSection: $("#manualIncomeSection"),
+  shiftIncomeSection: $("#shiftIncomeSection"),
+  monthlyIncome: $("#monthlyIncome"),
+  hourlyPay: $("#hourlyPay"),
+  hoursPerShift: $("#hoursPerShift"),
+  shiftsPerMonth: $("#shiftsPerMonth"),
+  sleepInsPerMonth: $("#sleepInsPerMonth"),
+  sleepInRate: $("#sleepInRate"),
+  overtimeHours: $("#overtimeHours"),
+  overtimeRate: $("#overtimeRate"),
+  applyDeductions: $("#applyDeductions"),
+  taxRate: $("#taxRate"),
+  pensionRate: $("#pensionRate"),
+  loanPlan: $("#loanPlan"),
+  basicPay: $("#basicPay"),
+  sleepPay: $("#sleepPay"),
+  overtimePay: $("#overtimePay"),
+  grossPay: $("#grossPay"),
+  taxAmount: $("#taxAmount"),
+  pensionAmount: $("#pensionAmount"),
+  loanAmount: $("#loanAmount"),
+  takeHomePay: $("#takeHomePay"),
+  projectionIncome: $("#projectionIncome"),
+  projectionBills: $("#projectionBills"),
+  projectionBillCount: $("#projectionBillCount"),
+  projectionRemainder: $("#projectionRemainder"),
+  projectionRemainderCard: $("#projectionRemainderCard"),
+  allocationPercent: $("#allocationPercent"),
+  progressFill: $("#progressFill"),
+  allocationBills: $("#allocationBills"),
+  allocationIncome: $("#allocationIncome"),
+  allocationMessage: $("#allocationMessage"),
+  shortfallWarning: $("#shortfallWarning"),
+  shortfallMessage: $("#shortfallMessage"),
+  budgetMonthLabel: $("#budgetMonthLabel"), previousMonth: $("#previousMonth"), startNextMonth: $("#startNextMonth"),
+  showBillForm: $("#showBillForm"), hideBillForm: $("#hideBillForm"), billFormCard: $("#billFormCard"), billForm: $("#billForm"), billFormTitle: $("#billFormTitle"), saveBillButton: $("#saveBillButton"), billName: $("#billName"), billAmount: $("#billAmount"), billDueDay: $("#billDueDay"), billRepeat: $("#billRepeat"), billPaid: $("#billPaid"), billError: $("#billError"), billFilter: $("#billFilter"), billList: $("#billList"), emptyBills: $("#emptyBills"), emptyAddBill: $("#emptyAddBill"), totalBills: $("#totalBills"), totalUnpaid: $("#totalUnpaid"), totalPaid: $("#totalPaid"),
+  showSavingsForm: $("#showSavingsForm"), hideSavingsForm: $("#hideSavingsForm"), savingsFormCard: $("#savingsFormCard"), savingsForm: $("#savingsForm"), savingsFormTitle: $("#savingsFormTitle"), saveGoalButton: $("#saveGoalButton"), goalName: $("#goalName"), goalTarget: $("#goalTarget"), goalSaved: $("#goalSaved"), goalTargetMonth: $("#goalTargetMonth"), goalTargetYear: $("#goalTargetYear"), savingsError: $("#savingsError"), savingsList: $("#savingsList"), emptySavings: $("#emptySavings"), emptyAddGoal: $("#emptyAddGoal"), totalSaved: $("#totalSaved"), totalSavingsTargets: $("#totalSavingsTargets"), totalStillToSave: $("#totalStillToSave"),
+  resetData: $("#resetData"),
+  toast: $("#toast"), confirmModal: $("#confirmModal"), confirmTitle: $("#confirmTitle"), confirmMessage: $("#confirmMessage"), confirmCancel: $("#confirmCancel"), confirmDelete: $("#confirmDelete")
+};
+
+const number = (value) => { const n = Number.parseFloat(value); return Number.isFinite(n) ? n : 0; };
+const positive = (value) => Math.max(0, number(value));
+const money = (value) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(value);
+const newId = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random()}`;
+
+function currentMonthKey() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function todayDateString() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+}
+
+function loadState() {
+  try {
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) for (const key of OLD_KEYS) { raw = localStorage.getItem(key); if (raw) break; }
+    if (!raw) return structuredClone(defaults);
+    const old = JSON.parse(raw);
+    const oldShift = old.shift || {};
+    return {
+      page: ["dashboard", "income", "bills", "savings"].includes(old.page || old.currentPage) ? (old.page || old.currentPage) : "dashboard",
+      statusMonth: old.statusMonth || currentMonthKey(),
+      paydayDate: old.paydayDate || "",
+      currentBalance: number(old.currentBalance),
+      incomeMode: old.incomeMode === "shift" ? "shift" : "manual",
+      monthlyIncome: positive(old.monthlyIncome),
+      shift: { hourlyPay: positive(oldShift.hourlyPay), hoursPerShift: positive(oldShift.hoursPerShift), shiftsPerMonth: positive(oldShift.shiftsPerMonth), sleepInsPerMonth: positive(oldShift.sleepInsPerMonth), sleepInRate: positive(oldShift.sleepInRate ?? oldShift.allowancePerShift), overtimeHours: positive(oldShift.overtimeHours), overtimeRate: positive(oldShift.overtimeRate) },
+      deductions: { enabled: old.deductions?.enabled !== false, taxRate: positive(old.deductions?.taxRate ?? 20), pensionRate: positive(old.deductions?.pensionRate ?? 5), loanPlan: old.deductions?.loanPlan || old.deductions?.studentLoanPlan || "none" },
+      bills: (old.bills || old.expenses || []).map((b) => ({ id: b.id || newId(), name: String(b.name || "Bill"), amount: positive(b.amount), dueDay: Math.min(31, Math.max(1, Number.parseInt(b.dueDay || 1))), paid: Boolean(b.paid), repeat: b.repeat === "oneOff" ? "oneOff" : "monthly", createdMonth: b.createdMonth || currentMonthKey() })),
+      savingsGoals: (old.savingsGoals || []).map((g) => ({ id: g.id || newId(), name: String(g.name || "Goal"), target: positive(g.target), saved: positive(g.saved), targetDate: g.targetDate || "" }))
+    };
+  } catch { return structuredClone(defaults); }
+}
+
+let state = loadState();
+state.statusMonth = "2026-12";
+save();
+
+function resetRecurringBillsForNewMonth() {
+  const month = currentMonthKey();
+  if (state.statusMonth === month) return;
+
+  state.bills.forEach((bill) => {
+    if (bill.repeat === "monthly") bill.paid = false;
+  });
+
+  state.statusMonth = month;
+  save();
+}
+
+let editingBillId = null;
+let editingGoalId = null;
+let confirmAction = null;
+let toastTimer = null;
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function basicPay() { return state.shift.hourlyPay * state.shift.hoursPerShift * state.shift.shiftsPerMonth; }
+function sleepPay() { return state.shift.sleepInRate * state.shift.sleepInsPerMonth; }
+function overtimePay() { return state.shift.overtimeHours * state.shift.overtimeRate; }
+function grossPay() { return basicPay() + sleepPay() + overtimePay(); }
+function deductions() { const gross = grossPay(); if (!state.deductions.enabled) return { tax:0,pension:0,loan:0,takeHome:gross }; const tax=gross*state.deductions.taxRate/100; const pension=gross*state.deductions.pensionRate/100; const plan=loanPlans[state.deductions.loanPlan]||loanPlans.none; const loan=Math.max(0,gross-plan.threshold)*plan.rate; return { tax,pension,loan,takeHome:Math.max(0,gross-tax-pension-loan) }; }
+function activeIncome() { return state.incomeMode === "shift" ? deductions().takeHome : state.monthlyIncome; }
+function billsTotal() { return state.bills.reduce((sum,b)=>sum+b.amount,0); }
+function unpaidBills() { return state.bills.filter((b)=>!b.paid); }
+function ordinal(day) { const n=day%100; if(n>=11&&n<=13)return `${day}th`; return `${day}${{1:"st",2:"nd",3:"rd"}[day%10]||"th"}`; }
+function nextDueDate(day) { const now=new Date(); let d=new Date(now.getFullYear(),now.getMonth(),Math.min(day,new Date(now.getFullYear(),now.getMonth()+1,0).getDate())); if(d<new Date(now.getFullYear(),now.getMonth(),now.getDate())) d=new Date(now.getFullYear(),now.getMonth()+1,Math.min(day,new Date(now.getFullYear(),now.getMonth()+2,0).getDate())); return d; }
+function isOverdue(bill) { return !bill.paid && bill.dueDay < new Date().getDate(); }
+
+function showToast(message) { clearTimeout(toastTimer); el.toast.textContent=`✓ ${message}`; el.toast.hidden=false; toastTimer=setTimeout(()=>el.toast.hidden=true,2500); }
+function confirm(title, message, action, confirmLabel = "Remove") {
+  confirmAction = action;
+  el.confirmTitle.textContent = title;
+  el.confirmMessage.textContent = message;
+  el.confirmDelete.textContent = confirmLabel;
+  el.confirmDelete.className = confirmLabel === "Remove" ? "danger-button" : "primary-button";
+  el.confirmModal.hidden = false;
+}
+function closeConfirm() { confirmAction=null; el.confirmModal.hidden=true; }
+function showPage(page) { state.page=page; el.pages.forEach((p)=>p.hidden=p.dataset.view!==page); $$(".nav-button").forEach((b)=>b.classList.toggle("active",b.dataset.page===page)); save(); scrollTo({top:0,behavior:"smooth"}); }
+
+function renderDashboard() {
+  const unpaid=unpaidBills();
+  el.dashboardBalance.textContent=money(state.currentBalance);
+  el.dashboardUnpaid.textContent=money(unpaid.reduce((s,b)=>s+b.amount,0));
+  el.unpaidCaption.textContent=`${unpaid.length} ${unpaid.length===1?"bill":"bills"} still to pay`;
+  const unpaidTotal = unpaid.reduce((sum, bill) => sum + bill.amount, 0);
+  el.dashboardAfterUnpaid.textContent = money(state.currentBalance - unpaidTotal);
+  el.dashboardPayday.textContent = state.paydayDate
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" })
+        .format(new Date(`${state.paydayDate}T12:00:00`))
+    : "Not set";
+  el.upcomingBills.replaceChildren();
+  unpaid.sort((a,b)=>a.dueDay-b.dueDay).slice(0,4).forEach((bill)=>{ const row=document.createElement("div"); row.className="upcoming-row"; row.innerHTML="<div><strong></strong><br><small></small></div><strong></strong>"; row.children[0].children[0].textContent=bill.name; row.children[0].children[2].textContent=`${isOverdue(bill)?"Overdue · ":""}Due ${ordinal(bill.dueDay)}`; row.children[1].textContent=money(bill.amount); el.upcomingBills.append(row); });
+  if(!unpaid.length) el.upcomingBills.innerHTML='<p class="help">No unpaid bills.</p>';
+  el.dashboardSavingsList.replaceChildren();
+  state.savingsGoals.slice(0,4).forEach((g)=>{ const pct=g.target?Math.min(100,g.saved/g.target*100):0; const item=document.createElement("div"); item.className="dashboard-goal"; item.innerHTML='<strong></strong><div class="goal-progress"><div></div></div><small></small>'; item.querySelector("strong").textContent=g.name; item.querySelector(".goal-progress div").style.width=`${pct}%`; item.querySelector("small").textContent=`${money(g.saved)} of ${money(g.target)}`; el.dashboardSavingsList.append(item); });
+  if(!state.savingsGoals.length) el.dashboardSavingsList.innerHTML='<p class="help">No savings goals yet.</p>';
+  el.gettingStarted.hidden = !(
+    state.monthlyIncome === 0 &&
+    grossPay() === 0 &&
+    state.bills.length === 0 &&
+    state.currentBalance === 0 &&
+    state.savingsGoals.length === 0
+  );
+}
+
+function renderIncome() {
+  el.manualIncomeSection.hidden=state.incomeMode!=="manual";
+  el.shiftIncomeSection.hidden=state.incomeMode!=="shift";
+  const d=deductions();
+  el.basicPay.textContent=money(basicPay()); el.sleepPay.textContent=money(sleepPay()); el.overtimePay.textContent=money(overtimePay()); el.grossPay.textContent=money(grossPay()); el.taxAmount.textContent=`−${money(d.tax)}`; el.pensionAmount.textContent=`−${money(d.pension)}`; el.loanAmount.textContent=`−${money(d.loan)}`; el.takeHomePay.textContent=money(d.takeHome);
+  const income=activeIncome(), bills=billsTotal(), remainder=income-bills, allocation=income>0?bills/income*100:0;
+  el.projectionIncome.textContent=money(income); el.projectionBills.textContent=money(bills); el.projectionBillCount.textContent=`${state.bills.length} ${state.bills.length===1?"bill":"bills"}`; el.projectionRemainder.textContent=money(remainder); el.projectionRemainderCard.classList.toggle("negative",remainder<0); el.allocationPercent.textContent=`${Math.round(allocation)}%`; el.progressFill.style.width=`${Math.min(allocation,100)}%`; el.allocationBills.textContent=`${money(bills)} in bills`; el.allocationIncome.textContent=`of ${money(income)}`; el.allocationMessage.textContent=income===0?"Add income to see the monthly projection.":remainder<0?`Bills exceed projected income by ${money(Math.abs(remainder))}.`:`${money(remainder)} projected to remain after monthly bills.`;
+  el.shortfallWarning.hidden = !(bills > income);
+  el.shortfallMessage.textContent = remainder < 0
+    ? `Your projected income does not cover your monthly bills. You are currently short by ${money(Math.abs(remainder))}.`
+    : "";
+}
+
+function makeBillRow(b) { const row=document.createElement("div"); row.className="bill-row"; row.innerHTML='<div><strong></strong><br><small></small></div><span></span><span class="status"></span><div class="bill-actions"></div>'; row.children[0].children[0].textContent=b.name; row.children[0].children[2].textContent=`${money(b.amount)} · ${b.repeat === "monthly" ? "Repeats monthly" : "One-off"}`; row.children[1].textContent=`Due ${ordinal(b.dueDay)}`; row.children[2].textContent=b.paid?"Paid":isOverdue(b)?"Overdue":"Upcoming"; row.children[2].className=`status${b.paid?" paid":isOverdue(b)?" overdue":""}`; row.children[3].innerHTML=`<button data-edit-bill="${b.id}">Edit</button><button data-toggle-bill="${b.id}">${b.paid?"Mark unpaid":"Mark paid"}</button><button data-remove-bill="${b.id}">Remove</button>`; return row; }
+function renderBills() { const total=billsTotal(), unpaid=unpaidBills().reduce((s,b)=>s+b.amount,0); el.totalBills.textContent=money(total); el.totalUnpaid.textContent=money(unpaid); el.totalPaid.textContent=money(total-unpaid); const filter=el.billFilter.value; const list=state.bills.filter((b)=>filter==="all"||(filter==="paid"?b.paid:!b.paid)); el.billList.replaceChildren(...list.sort((a,b)=>a.dueDay-b.dueDay).map(makeBillRow)); el.emptyBills.hidden=list.length>0; }
+
+function monthsTo(date) { if(!date)return null; const [y,m]=date.split("-").map(Number), now=new Date(); return Math.max(0,(y-now.getFullYear())*12+(m-now.getMonth()-1)); }
+function renderSavings() { const saved=state.savingsGoals.reduce((s,g)=>s+g.saved,0), targets=state.savingsGoals.reduce((s,g)=>s+g.target,0); el.totalSaved.textContent=money(saved); el.totalSavingsTargets.textContent=money(targets); el.totalStillToSave.textContent=money(state.savingsGoals.reduce((s,g)=>s+Math.max(0,g.target-g.saved),0)); el.savingsList.replaceChildren(); state.savingsGoals.forEach((g)=>{ const pct=g.target?Math.min(100,g.saved/g.target*100):0, months=monthsTo(g.targetDate), remaining=Math.max(0,g.target-g.saved); const card=document.createElement("article"); card.className="goal-card"; card.innerHTML=`<div class="card-heading"><div><h3></h3><small></small></div><strong>${Math.round(pct)}%</strong></div><div class="goal-progress"><div style="width:${pct}%"></div></div><p>${money(g.saved)} saved of ${money(g.target)}</p><p>${remaining===0?"Goal reached ✓":months?`Suggested monthly contribution: ${money(remaining/months)}`:"Set a future target date"}</p><div class="goal-actions"><button data-add-goal="${g.id}">+ Add money</button><button data-edit-goal="${g.id}">Edit</button><button data-remove-goal="${g.id}">Remove</button></div><div class="contribution-panel" data-contribution-panel="${g.id}" hidden><label>Contribution amount</label><div class="contribution-row"><div class="money-input"><span>£</span><input type="number" min="0.01" step="0.01" placeholder="0.00" data-contribution-input="${g.id}"></div><button class="primary-button" type="button" data-save-contribution="${g.id}">Add</button></div><p class="field-error" data-contribution-error="${g.id}"></p></div>`; card.querySelector("h3").textContent=g.name; card.querySelector("small").textContent=g.targetDate?`Target ${g.targetDate}`:"No target date"; el.savingsList.append(card); }); el.emptySavings.hidden=state.savingsGoals.length>0; }
+function renderAll(){renderDashboard();renderIncome();renderBills();renderSavings();}
+function update(){save();renderAll();}
+
+function formatBudgetMonth(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" })
+    .format(new Date(year, month - 1, 1));
+}
+
+function previousMonthKey(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(year, month - 2, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function nextMonthKey(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(year, month, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function fill(){ el.currentMonth.textContent=formatBudgetMonth(state.statusMonth); el.budgetMonthLabel.textContent=formatBudgetMonth(state.statusMonth); el.balance.value=state.currentBalance||""; el.incomePaydayDate.min=todayDateString(); el.incomePaydayDate.value=state.paydayDate; el.incomePaydayLabel.textContent=state.paydayDate ? new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"long", year:"numeric" }).format(new Date(`${state.paydayDate}T12:00:00`)) : "Not set"; el.monthlyIncome.value=state.monthlyIncome||""; Object.keys(state.shift).forEach((k)=>el[k].value=state.shift[k]||""); el.applyDeductions.checked=state.deductions.enabled; el.taxRate.value=state.deductions.taxRate; el.pensionRate.value=state.deductions.pensionRate; el.loanPlan.value=state.deductions.loanPlan; $(`input[name="incomeMode"][value="${state.incomeMode}"]`).checked=true; }
+
+el.pageButtons.forEach((b)=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+el.balance.addEventListener("input",(e)=>{state.currentBalance=number(e.target.value);update();}); el.incomePaydayDate.addEventListener("change", (event) => {
+  const selectedDate = event.target.value;
+  const minimumDate = todayDateString();
+
+  el.incomePaydayError.textContent = "";
+  event.target.removeAttribute("aria-invalid");
+
+  if (!selectedDate || !event.target.validity.valid) {
+    el.incomePaydayError.textContent = "Enter a valid payday.";
+    event.target.setAttribute("aria-invalid", "true");
+    event.target.value = state.paydayDate;
+    return;
+  }
+
+  if (selectedDate < minimumDate) {
+    el.incomePaydayError.textContent = "Payday cannot be in the past. Choose today or a future date.";
+    event.target.setAttribute("aria-invalid", "true");
+    event.target.value = state.paydayDate;
+    return;
+  }
+
+  state.paydayDate = selectedDate;
+  update();
+  fill();
+  showToast("Payday updated");
+}); el.incomeModes.forEach((i)=>i.addEventListener("change",(e)=>{state.incomeMode=e.target.value;update();})); el.monthlyIncome.addEventListener("input",(e)=>{state.monthlyIncome=positive(e.target.value);update();}); Object.keys(state.shift).forEach((k)=>el[k].addEventListener("input",(e)=>{state.shift[k]=positive(e.target.value);update();})); el.applyDeductions.addEventListener("change",(e)=>{state.deductions.enabled=e.target.checked;update();}); el.taxRate.addEventListener("input",(e)=>{state.deductions.taxRate=positive(e.target.value);update();}); el.pensionRate.addEventListener("input",(e)=>{state.deductions.pensionRate=positive(e.target.value);update();}); el.loanPlan.addEventListener("change",(e)=>{state.deductions.loanPlan=e.target.value;update();});
+el.previousMonth.addEventListener("click", () => {
+  const previousKey = previousMonthKey(state.statusMonth);
+  const previousLabel = formatBudgetMonth(previousKey);
+
+  confirm(
+    `Return to ${previousLabel}?`,
+    "This changes the active NightBudget budget month. Current bill data will remain available, but this prototype does not store separate historical snapshots for each month.",
+    () => {
+      state.statusMonth = previousKey;
+      update();
+      fill();
+      showToast(`${previousLabel} selected`);
+    },
+    "Continue"
+  );
+});
+
+el.startNextMonth.addEventListener("click", () => {
+  const nextKey = nextMonthKey(state.statusMonth);
+  const nextLabel = formatBudgetMonth(nextKey);
+
+  confirm(
+    `Start ${nextLabel}?`,
+    "Monthly recurring bills will reset to unpaid. One-off bills will not carry into the new month.",
+    () => {
+      state.bills = state.bills
+        .filter((bill) => bill.repeat === "monthly")
+        .map((bill) => ({ ...bill, paid: false, createdMonth: nextKey }));
+      state.statusMonth = nextKey;
+      update();
+      fill();
+      showToast(`${nextLabel} started`);
+    },
+    "Continue"
+  );
+});
+
+function showBillForm(b=null){editingBillId=b?.id||null;el.billFormCard.hidden=false;el.billFormTitle.textContent=b?"Edit bill":"Add bill";el.saveBillButton.textContent=b?"Update bill":"Save bill";el.billName.value=b?.name||"";el.billAmount.value=b?.amount||"";el.billDueDay.value=b?.dueDay||"";el.billRepeat.value=b?.repeat||"monthly";el.billPaid.checked=b?.paid||false;}
+el.showBillForm.addEventListener("click",()=>showBillForm()); el.emptyAddBill.addEventListener("click",()=>showBillForm()); el.hideBillForm.addEventListener("click",()=>{el.billFormCard.hidden=true;}); el.billFilter.addEventListener("change",renderBills);
+el.billForm.addEventListener("submit",(e)=>{e.preventDefault();const name=el.billName.value.trim(),amount=number(el.billAmount.value),day=parseInt(el.billDueDay.value);if(!name||amount<=0||!Number.isInteger(day)||day<1||day>31){el.billError.textContent="Enter a name, positive amount and due day from 1 to 31.";return;}const data={name,amount,dueDay:day,paid:el.billPaid.checked,repeat:el.billRepeat.value,createdMonth:currentMonthKey()};if(editingBillId){const b=state.bills.find((x)=>x.id===editingBillId);if(b)Object.assign(b,data);}else state.bills.push({id:newId(),...data});el.billFormCard.hidden=true;editingBillId=null;el.billForm.reset();showToast("Bill saved");update();});
+el.billList.addEventListener("click",(e)=>{const edit=e.target.closest("[data-edit-bill]"),toggle=e.target.closest("[data-toggle-bill]"),remove=e.target.closest("[data-remove-bill]");if(edit){showBillForm(state.bills.find((b)=>b.id===edit.dataset.editBill));}if(toggle){const b=state.bills.find((x)=>x.id===toggle.dataset.toggleBill);if(b)b.paid=!b.paid;update();}if(remove){const b=state.bills.find((x)=>x.id===remove.dataset.removeBill);if(b)confirm(`Remove ${b.name}?`,"This will remove the bill.",()=>{state.bills=state.bills.filter((x)=>x.id!==b.id);update();});}});
+function populateGoalYears(selectedYear = "") {
+  const thisYear = new Date().getFullYear();
+  el.goalTargetYear.replaceChildren();
+  for (let year = thisYear; year <= thisYear + 30; year += 1) {
+    const option = document.createElement("option");
+    option.value = String(year);
+    option.textContent = String(year);
+    el.goalTargetYear.append(option);
+  }
+  el.goalTargetYear.value = selectedYear || String(thisYear + 1);
+}
+
+function showSavingsForm(g = null) {
+  editingGoalId = g?.id || null;
+  el.savingsFormCard.hidden = false;
+  el.savingsFormTitle.textContent = g ? "Edit savings goal" : "Add savings goal";
+  el.saveGoalButton.textContent = g ? "Update goal" : "Save goal";
+  el.goalName.value = g?.name || "";
+  el.goalTarget.value = g?.target || "";
+  el.goalSaved.value = g?.saved || "";
+  const [year, month] = (g?.targetDate || "").split("-");
+  populateGoalYears(year);
+  el.goalTargetMonth.value = month || String(new Date().getMonth() + 1).padStart(2, "0");
+}
+el.showSavingsForm.addEventListener("click",()=>showSavingsForm());el.emptyAddGoal.addEventListener("click",()=>showSavingsForm());el.hideSavingsForm.addEventListener("click",()=>el.savingsFormCard.hidden=true);el.savingsForm.addEventListener("submit",(e)=>{e.preventDefault();const name=el.goalName.value.trim(),target=number(el.goalTarget.value),saved=positive(el.goalSaved.value),targetDate=`${el.goalTargetYear.value}-${el.goalTargetMonth.value}`;el.savingsError.textContent="";if(!name||target<=0){el.savingsError.textContent="Enter a goal name and positive target amount.";return;}if(monthsTo(targetDate)===0){el.savingsError.textContent="Choose a target month after the current month.";return;}const data={name,target,saved,targetDate};if(editingGoalId){const g=state.savingsGoals.find((x)=>x.id===editingGoalId);if(g)Object.assign(g,data);}else state.savingsGoals.push({id:newId(),...data});editingGoalId=null;el.savingsFormCard.hidden=true;el.savingsForm.reset();showToast("Savings goal saved");update();});
+el.savingsList.addEventListener("click", (event) => {
+  const edit = event.target.closest("[data-edit-goal]");
+  const add = event.target.closest("[data-add-goal]");
+  const saveContribution = event.target.closest("[data-save-contribution]");
+  const remove = event.target.closest("[data-remove-goal]");
+
+  if (edit) showSavingsForm(state.savingsGoals.find((goal) => goal.id === edit.dataset.editGoal));
+
+  if (add) {
+    const panel = el.savingsList.querySelector(`[data-contribution-panel="${add.dataset.addGoal}"]`);
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) panel.querySelector("input").focus();
+    }
+  }
+
+  if (saveContribution) {
+    const goalId = saveContribution.dataset.saveContribution;
+    const goal = state.savingsGoals.find((item) => item.id === goalId);
+    const input = el.savingsList.querySelector(`[data-contribution-input="${goalId}"]`);
+    const error = el.savingsList.querySelector(`[data-contribution-error="${goalId}"]`);
+    const amount = number(input?.value);
+    if (!goal || amount <= 0) {
+      if (error) error.textContent = "Enter a contribution above £0.00.";
+      return;
+    }
+    goal.saved = Math.round((goal.saved + amount) * 100) / 100;
+    update();
+    showToast(`${money(amount)} added to ${goal.name}`);
+  }
+
+  if (remove) {
+    const goal = state.savingsGoals.find((item) => item.id === remove.dataset.removeGoal);
+    if (goal) confirm(`Remove ${goal.name}?`, "This will remove the savings goal.", () => {
+      state.savingsGoals = state.savingsGoals.filter((item) => item.id !== goal.id);
+      update();
+    });
+  }
+});
+el.resetData.addEventListener("click", () => {
+  confirm(
+    "Reset all NightBudget data?",
+    "This permanently removes your locally saved income, bills, balance, payday and savings goals.",
+    () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(defaults);
+      state.statusMonth = "2026-12";
+      save();
+      fill();
+      renderAll();
+      showPage("dashboard");
+      showToast("NightBudget data reset");
+    }
+  );
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-focus-balance]")) {
+    showPage("dashboard");
+    el.balance.focus();
+  }
+});
+
+el.confirmCancel.addEventListener("click",closeConfirm);el.confirmDelete.addEventListener("click",()=>{const action=confirmAction;closeConfirm();if(action)action();});
+
+fill();renderAll();showPage(state.page);
