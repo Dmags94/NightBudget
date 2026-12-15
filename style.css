@@ -62,3 +62,5 @@
 #individualSleepRateCustom:not([hidden]){margin-top:8px}#individualError:not(:empty){padding:9px;border:1px solid var(--red);border-radius:8px}.shift-row{overflow-wrap:anywhere}input[list]{appearance:auto}
 
 #billFormCard,#savingsFormCard,#individualShiftFields{scroll-margin-top:135px}@media(max-width:600px){#billFormCard,#savingsFormCard,#individualShiftFields{scroll-margin-top:150px}#billFormCard .form-grid,#savingsFormCard .form-grid,#individualShiftFields .form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#billFormCard .form-grid>div,#savingsFormCard .form-grid>div,#individualShiftFields .form-grid>div{min-width:0}#billFormCard input,#billFormCard select,#savingsFormCard input,#savingsFormCard select,#individualShiftFields input,#individualShiftFields select{min-width:0;width:100%}#billFormCard .check{grid-column:1/-1}#billFormCard .card-heading{display:flex;align-items:center}}
+
+#billGoalWrap:not([hidden]){display:block}
