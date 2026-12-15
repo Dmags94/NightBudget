@@ -1,7 +1,7 @@
 "use strict";
 
-const STORAGE_KEY = "nightBudget.v1.4.1";
-const OLD_KEYS = ["nightBudget.v1.4.0", "nightBudget.v1.3.2", "nightBudget.v1.3.1", "nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
+const STORAGE_KEY = "nightBudget.v1.4.2";
+const OLD_KEYS = ["nightBudget.v1.4.1", "nightBudget.v1.4.0", "nightBudget.v1.3.2", "nightBudget.v1.3.1", "nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
 
 const loanPlans = {
   none: { threshold: Infinity, rate: 0 },
@@ -289,16 +289,21 @@ function renderIncome() {
     : "";
 }
 
+// HTML attribute escaping is required for legacy IDs loaded from local storage.
+// Names remain textContent, not HTML.
+function safeAttribute(value){
+ return String(value??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 function makeBillRow(b) { const row=document.createElement("div"); row.className="bill-row"; row.innerHTML='<div><strong></strong><br><small></small></div><span></span><span class="status"></span><div class="bill-actions"></div>'; row.children[0].children[0].textContent=b.name; const linkedGoal=state.savingsGoals.find(g=>g.id===b.goalId);
   const frequency=b.repeat==="monthly"?"Monthly":"One-off";
   row.children[0].children[2].textContent=b.type==="savings"
     ? `${money(b.amount)} · Savings → ${linkedGoal?.name || "Goal removed"} · ${frequency}`
     : `${money(b.amount)} · ${frequency}`;
-  if(b.type==="savings")row.classList.add("savings-bill"); row.children[1].textContent=`Due ${ordinal(b.dueDay)}`; row.children[2].textContent=b.paid?"Paid":isOverdue(b)?"Overdue":"Upcoming"; row.children[2].className=`status${b.paid?" paid":isOverdue(b)?" overdue":""}`; row.children[3].innerHTML=`<button data-edit-bill="${b.id}">Edit</button><button data-toggle-bill="${b.id}">${b.paid?"Mark unpaid":"Mark paid"}</button><button data-remove-bill="${b.id}">Remove</button>`; return row; }
+  if(b.type==="savings")row.classList.add("savings-bill"); row.children[1].textContent=`Due ${ordinal(b.dueDay)}`; row.children[2].textContent=b.paid?"Paid":isOverdue(b)?"Overdue":"Upcoming"; row.children[2].className=`status${b.paid?" paid":isOverdue(b)?" overdue":""}`; row.children[3].innerHTML=`<button data-edit-bill="${safeAttribute(b.id)}">Edit</button><button data-toggle-bill="${safeAttribute(b.id)}">${b.paid?"Mark unpaid":"Mark paid"}</button><button data-remove-bill="${safeAttribute(b.id)}">Remove</button>`; return row; }
 function renderBills() { const total=billsTotal(), unpaid=unpaidBills().reduce((s,b)=>s+b.amount,0); el.totalBills.textContent=money(total); el.totalUnpaid.textContent=money(unpaid); el.totalPaid.textContent=money(total-unpaid); const filter=el.billFilter.value; const list=state.bills.filter((b)=>filter==="all"||(filter==="paid"?b.paid:!b.paid)); el.billList.replaceChildren(...list.sort((a,b)=>a.dueDay-b.dueDay).map(makeBillRow)); el.emptyBills.hidden=list.length>0; }
 
 function monthsTo(date) { if(!date)return null; const [y,m]=date.split("-").map(Number), now=new Date(); return Math.max(0,(y-now.getFullYear())*12+(m-now.getMonth()-1)); }
-function renderSavings() { const saved=state.savingsGoals.reduce((s,g)=>s+goalSaved(g),0), targets=state.savingsGoals.reduce((s,g)=>s+g.target,0); el.totalSaved.textContent=money(saved); el.totalSavingsTargets.textContent=money(targets); el.totalStillToSave.textContent=money(state.savingsGoals.reduce((s,g)=>s+Math.max(0,g.target-goalSaved(g)),0)); el.savingsList.replaceChildren(); state.savingsGoals.forEach((g)=>{ const actualSaved=goalSaved(g),pct=g.target?Math.min(100,actualSaved/g.target*100):0, months=monthsTo(g.targetDate), remaining=Math.max(0,g.target-goalSaved(g)); const card=document.createElement("article"); card.className="goal-card"; card.innerHTML=`<div class="card-heading"><div><h3></h3><small></small></div><strong>${Math.round(pct)}%</strong></div><div class="goal-progress"><div style="width:${pct}%"></div></div><p>${money(actualSaved)} saved of ${money(g.target)}</p><p>${remaining===0?"Goal reached ✓":months?`Suggested monthly contribution: ${money(remaining/months)}`:"Set a future target date"}</p><div class="goal-actions"><button data-add-goal="${g.id}">+ Add money</button><button data-edit-goal="${g.id}">Edit</button><button data-remove-goal="${g.id}">Remove</button></div><div class="contribution-panel" data-contribution-panel="${g.id}" hidden><label>Contribution amount</label><div class="contribution-row"><div class="money-input"><span>£</span><input type="number" min="0.01" step="0.01" placeholder="0.00" data-contribution-input="${g.id}"></div><button class="primary-button" type="button" data-save-contribution="${g.id}">Add</button></div><p class="field-error" data-contribution-error="${g.id}"></p></div>`; card.querySelector("h3").textContent=g.name; card.querySelector("small").textContent=g.targetDate?`Target ${g.targetDate}`:"No target date"; el.savingsList.append(card); }); el.emptySavings.hidden=state.savingsGoals.length>0; }
+function renderSavings() { const saved=state.savingsGoals.reduce((s,g)=>s+goalSaved(g),0), targets=state.savingsGoals.reduce((s,g)=>s+g.target,0); el.totalSaved.textContent=money(saved); el.totalSavingsTargets.textContent=money(targets); el.totalStillToSave.textContent=money(state.savingsGoals.reduce((s,g)=>s+Math.max(0,g.target-goalSaved(g)),0)); el.savingsList.replaceChildren(); state.savingsGoals.forEach((g)=>{ const actualSaved=goalSaved(g),pct=g.target?Math.min(100,actualSaved/g.target*100):0, months=monthsTo(g.targetDate), remaining=Math.max(0,g.target-goalSaved(g)); const card=document.createElement("article"); card.className="goal-card"; card.innerHTML=`<div class="card-heading"><div><h3></h3><small></small></div><strong>${Math.round(pct)}%</strong></div><div class="goal-progress"><div style="width:${pct}%"></div></div><p>${money(actualSaved)} saved of ${money(g.target)}</p><p>${remaining===0?"Goal reached ✓":months?`Suggested monthly contribution: ${money(remaining/months)}`:"Set a future target date"}</p><div class="goal-actions"><button data-add-goal="${safeAttribute(g.id)}">+ Add money</button><button data-edit-goal="${safeAttribute(g.id)}">Edit</button><button data-remove-goal="${safeAttribute(g.id)}">Remove</button></div><div class="contribution-panel" data-contribution-panel="${safeAttribute(g.id)}" hidden><label>Contribution amount</label><div class="contribution-row"><div class="money-input"><span>£</span><input type="number" min="0.01" step="0.01" placeholder="0.00" data-contribution-input="${safeAttribute(g.id)}"></div><button class="primary-button" type="button" data-save-contribution="${safeAttribute(g.id)}">Add</button></div><p class="field-error" data-contribution-error="${safeAttribute(g.id)}"></p></div>`; card.querySelector("h3").textContent=g.name; card.querySelector("small").textContent=g.targetDate?`Target ${g.targetDate}`:"No target date"; el.savingsList.append(card); }); el.emptySavings.hidden=state.savingsGoals.length>0; }
 function renderAll(){renderIndividualShifts();renderDashboard();renderIncome();renderBills();renderSavings();}
 function update(){save();renderAll();}
 
@@ -448,8 +453,8 @@ el.savingsList.addEventListener("click", (event) => {
   if (saveContribution) {
     const goalId = saveContribution.dataset.saveContribution;
     const goal = state.savingsGoals.find((item) => item.id === goalId);
-    const input = el.savingsList.querySelector(`[data-contribution-input="${goalId}"]`);
-    const error = el.savingsList.querySelector(`[data-contribution-error="${goalId}"]`);
+    const input = [...el.savingsList.querySelectorAll('[data-contribution-input]')].find(node=>node.dataset.contributionInput===goalId);
+    const error = [...el.savingsList.querySelectorAll('[data-contribution-error]')].find(node=>node.dataset.contributionError===goalId);
     const amount = number(input?.value);
     if (!goal || amount <= 0) {
       if (error) error.textContent = "Enter a contribution above £0.00.";
@@ -473,7 +478,8 @@ el.resetData.addEventListener("click", () => {
     "Reset all NightBudget data?",
     "This permanently removes your locally saved income, bills, balance, payday and savings goals.",
     () => {
-      localStorage.removeItem(STORAGE_KEY);
+      // Erase legacy versions too, otherwise a later load could restore old data.
+      for (const key of [STORAGE_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
       state = structuredClone(defaults);
       state.statusMonth = currentMonthKey();
       save();

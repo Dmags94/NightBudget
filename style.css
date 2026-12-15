@@ -83,3 +83,5 @@
 .calendar-cash-flow{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}.calendar-cash-flow .line strong{font-size:.9rem;text-align:right;overflow-wrap:anywhere}
 
 .frequency-summary .line{display:flex;flex-wrap:wrap;gap:8px}.frequency-summary .line span{flex:1 1 145px}.frequency-summary .line strong{flex:0 1 auto;min-width:90px;white-space:nowrap;text-align:right}.calendar-cash-flow .line strong{white-space:normal;overflow-wrap:normal;min-width:100px}
+
+.storage-notice{margin-top:18px}.storage-notice p{color:var(--muted);line-height:1.55;margin:12px 0 0}
