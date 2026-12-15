@@ -1,7 +1,7 @@
 "use strict";
 
-const STORAGE_KEY = "nightBudget.v1.4.2";
-const OLD_KEYS = ["nightBudget.v1.4.1", "nightBudget.v1.4.0", "nightBudget.v1.3.2", "nightBudget.v1.3.1", "nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
+const STORAGE_KEY = "nightBudget.v1.5.0";
+const OLD_KEYS = ["nightBudget.v1.4.2", "nightBudget.v1.4.1", "nightBudget.v1.4.0", "nightBudget.v1.3.2", "nightBudget.v1.3.1", "nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
 
 const loanPlans = {
   none: { threshold: Infinity, rate: 0 },
@@ -138,8 +138,36 @@ function loadState() {
   } catch { return structuredClone(defaults); }
 }
 
-let state = loadState();
-save();
+// Budget state stays in memory until an account is authenticated.
+// Legacy local budgets are offered for explicit import, never silently uploaded.
+let state = structuredClone(defaults);
+state.statusMonth = currentMonthKey();
+let accountMode = 'locked';
+let accountSaveHook = null;
+function setAccountMode(mode){ accountMode=mode; }
+function replaceBudgetState(raw){
+  // Reuse the existing validation and migration logic without persisting account data.
+  const original=localStorage.getItem(STORAGE_KEY);
+  try {
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(raw));
+    state=loadState();
+  } finally {
+    if(original===null)localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY,original);
+  }
+  fill();renderAll();showPage(state.page);
+}
+function resetBudgetInMemory(){state=structuredClone(defaults);state.statusMonth=currentMonthKey();fill();renderAll();showPage('dashboard');}
+function getBudgetSnapshot(){return structuredClone(state);}
+function setCloudSaveHook(fn){accountSaveHook=fn;}
+function getLegacyBudget(){
+  for(const key of OLD_KEYS){
+    const raw=localStorage.getItem(key);
+    if(raw){try{return JSON.parse(raw);}catch{continue;}}
+  }
+  return null;
+}
+
 
 function resetRecurringBillsForNewMonth() {
   const month = currentMonthKey();
@@ -158,7 +186,7 @@ let editingGoalId = null;
 let confirmAction = null;
 let toastTimer = null;
 
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() { if(accountMode==='signed-in' && accountSaveHook)accountSaveHook(); }
 function selectedShifts(){return (state.individualShifts||[]).filter(s=>s.date?.startsWith(state.statusMonth));}
 function basicPay(){return state.incomeMode==='individual'?selectedShifts().reduce((n,s)=>n+positive(s.hours)*positive(s.wage??state.shift.hourlyPay),0):state.shift.hourlyPay*state.shift.hoursPerShift*state.shift.shiftsPerMonth;}
 function sleepPay(){return state.incomeMode==='individual'?selectedShifts().reduce((n,s)=>n+positive(s.sleep)*positive(s.sleepRate??state.shift.sleepInRate),0):state.shift.sleepInRate*state.shift.sleepInsPerMonth;}
@@ -478,8 +506,8 @@ el.resetData.addEventListener("click", () => {
     "Reset all NightBudget data?",
     "This permanently removes your locally saved income, bills, balance, payday and savings goals.",
     () => {
-      // Erase legacy versions too, otherwise a later load could restore old data.
-      for (const key of [STORAGE_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
+      // Cloud deletion is handled by the account layer. Legacy data is not silently removed.
+      // Signed-in resets are intercepted by the account layer before this handler.
       state = structuredClone(defaults);
       state.statusMonth = currentMonthKey();
       save();
@@ -599,6 +627,7 @@ window.addEventListener("error",event=>{const toast=document.querySelector("#toa
     showToast('Setup complete. Your income estimate is ready.');
   });
   // Returning users retain all their existing data and are not forced through setup.
-  if(!state.setupComplete){wizard.hidden=false;draw();}
+  if(!state.setupComplete && accountMode!=='locked'){wizard.hidden=false;draw();}
+  window.openNightBudgetSetup=()=>{if(!state.setupComplete){wizard.hidden=false;step=0;draw();}};
   // Existing [data-page] navigation also handles the Income settings shortcut.
 })();
