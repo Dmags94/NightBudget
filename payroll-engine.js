@@ -1,4 +1,4 @@
-/* NightBudget payroll calculation engine, 2026/27 England, monthly/weekly estimates.
+/* NightBudget payroll calculation engine, 2026/27 England, monthly, weekly, fortnightly and four-weekly estimates.
  * Independent of UI and localStorage. This is a budgeting estimate, NOT payroll software.
  * Sources: GOV.UK employer rates 2026/27; TPR qualifying earnings 2026/27.
  */
@@ -6,8 +6,8 @@
 const NightBudgetPayroll = (() => {
   const RULES = Object.freeze({
     taxYear:'2026/27', personalAllowance:12570, basicBand:37700, additionalThreshold:125140,
-    ni:{monthly:{lower:1048,upper:4189},weekly:{lower:242,upper:967}},
-    pension:{monthly:{lower:520,upper:4189},weekly:{lower:120,upper:967}},
+    ni:{monthly:{lower:1048,upper:4189},weekly:{lower:242,upper:967},fortnightly:{lower:484,upper:1934},fourweekly:{lower:968,upper:3868}},
+    pension:{monthly:{lower:520,upper:4189},weekly:{lower:120,upper:967},fortnightly:{lower:240,upper:1934},fourweekly:{lower:480,upper:3867}},
     loans:{plan1:26900,plan2:29385,plan4:33795,plan5:25000,postgraduate:21000}
   });
   const round = x => Math.round((x + Number.EPSILON)*100)/100;
@@ -20,12 +20,12 @@ const NightBudgetPayroll = (() => {
   }
   function calculate(options={}) {
     const {gross=0,period='monthly',taxCode='1257L',niCategory='A',pensionMethod='qualifying',pensionRelief='netPay',employeePensionRate=5,employerPensionRate=3,studentPlan='none',postgraduate=false,yearToDate=null,nonCumulative=false,preTaxAdjustment=0,postTaxDeduction=0}=options;
-    if(!['monthly','weekly'].includes(period))throw Error('Supported periods: monthly, weekly');
+    if(!['monthly','weekly','fortnightly','fourweekly'].includes(period))throw Error('Unsupported pay frequency');
     if(!['A','J','C'].includes(niCategory))throw Error('Supported NI categories: A, J, C');
     if(!['none','qualifying','full'].includes(pensionMethod))throw Error('Invalid pension earnings basis');
     if(!['netPay','reliefAtSource','salarySacrifice'].includes(pensionRelief))throw Error('Invalid pension relief method');
     if(!['none','plan1','plan2','plan4','plan5'].includes(studentPlan))throw Error('Invalid student plan');
-    const g=clamp(gross), periods=period==='monthly'?12:52;
+    const g=clamp(gross), periods=({monthly:12,weekly:52,fortnightly:26,fourweekly:13})[period];
     const earningsAdjustment=Math.min(g,clamp(preTaxAdjustment));
     const afterTaxAdjustment=clamp(postTaxDeduction);
     const assessableGross=round(g-earningsAdjustment);
@@ -50,7 +50,7 @@ const NightBudgetPayroll = (() => {
       const cumulativeAnnualEquivalent=(previousTaxable+taxablePay)*periods/n;
       const cumulativeTax=taxForAnnualTaxable(cumulativeAnnualEquivalent,allowance)*n/periods;
       tax=round(cumulativeTax-previousTax); // can be negative (PAYE refund)
-    } else if(nonCumulative && match && (taxablePay*periods-allowance)<=RULES.basicBand) {
+    } else if(nonCumulative && period==='monthly' && match && (taxablePay*periods-allowance)<=RULES.basicBand) {
       // 2026/27 PAYE month-1 basic-band table behaviour: round free pay up to a pound,
       // round taxable pay down to a pound, then apply 20%.
       const freePay=Math.ceil(allowance/periods);
