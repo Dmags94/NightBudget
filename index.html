@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NightBudget v1.3.1</title>
-  <link rel="stylesheet" href="style.css?v=1.3.1">
-  <script src="payroll-engine.js?v=1.3.1" defer></script>
-  <script src="script.js?v=1.3.1" defer></script>
+  <title>NightBudget v1.3.2</title>
+  <link rel="stylesheet" href="style.css?v=1.3.2">
+  <script src="payroll-engine.js?v=1.3.2" defer></script>
+  <script src="script.js?v=1.3.2" defer></script>
 </head>
 <body>
-<header class="topbar"><div class="container topbar-inner"><button class="brand" type="button" data-page="dashboard"><b>N</b> Night<span>Budget</span></button><nav class="nav"><button class="nav-button active" data-page="dashboard">Dashboard</button><button class="nav-button" data-page="income">Income</button><button class="nav-button" data-page="bills">Bills</button><button class="nav-button" data-page="savings">Savings</button></nav><small>v1.3.1</small></div></header>
+<header class="topbar"><div class="container topbar-inner"><button class="brand" type="button" data-page="dashboard"><b>N</b> Night<span>Budget</span></button><nav class="nav"><button class="nav-button active" data-page="dashboard">Dashboard</button><button class="nav-button" data-page="income">Income</button><button class="nav-button" data-page="bills">Bills</button><button class="nav-button" data-page="savings">Savings</button></nav><small>v1.3.2</small></div></header>
 <main class="container main">
 <section class="page" data-view="dashboard"><div class="page-title"><div><p class="eyebrow">Right now</p><h1>Your money at a glance.</h1><p>A focused view of your current balance, upcoming commitments and goals.</p></div><span class="chip" id="currentMonth"></span></div>
 <section class="card balance-input-card">
@@ -46,10 +46,17 @@
 <div><label for="payrollEmployerRate">Employer pension % (information only)</label><input id="payrollEmployerRate" type="number" min="0" max="100" step="0.1" value="3"></div>
 <label class="check full"><input id="payrollPostgraduate" type="checkbox"> Also repay postgraduate loan</label>
 </div>
+<div class="payroll-adjustments"><h4>Pay adjustments</h4><p class="help">Use a pre-tax adjustment for unpaid hours, sickness or lateness that reduces assessable earnings. Adjustments are saved separately for each budget month. Use a post-tax deduction only when your payslip confirms it does not reduce taxable or NI pay.</p>
+<div class="form-grid"><div><label for="payrollPreTaxAdjustment">Reduction to earnings before tax (£)</label><input id="payrollPreTaxAdjustment" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
+<div><label for="payrollPostTaxDeduction">Other deduction after tax (£)</label><input id="payrollPostTaxDeduction" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div></div></div>
 <details class="payroll-ytd"><summary>Advanced cumulative PAYE (optional)</summary><p class="help">Enter values from your previous payslip. Leave disabled for a standard monthly estimate.</p>
 <label class="check"><input id="payrollUseYtd" type="checkbox"> Use year-to-date PAYE</label>
 <div class="form-grid"><div><label for="payrollPeriod">Current tax month (1–12)</label><select id="payrollPeriod"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></div><div><label for="payrollPreviousTaxable">Previous taxable pay YTD (£)</label><input id="payrollPreviousTaxable" type="number" min="0" step="0.01" value="0"></div><div><label for="payrollPreviousTax">Previous tax paid YTD (£)</label><input id="payrollPreviousTax" type="number" min="0" step="0.01" value="0"></div></div></details>
 </details>
+<div class="line"><span>Gross earnings before adjustments</span><strong id="payrollGrossBefore">£0.00</strong></div>
+<div class="line"><span>Pre-tax earnings adjustment</span><strong id="payrollPreTaxLine">−£0.00</strong></div>
+<div class="line"><span>Assessable gross earnings</span><strong id="payrollAssessableGross">£0.00</strong></div>
+<div class="line"><span>Post-tax deduction</span><strong id="payrollPostTaxLine">−£0.00</strong></div>
 <div class="line"><span>Tax</span><strong id="taxAmount">−£0.00</strong></div><div class="line"><span>National Insurance</span><strong id="niAmount">−£0.00</strong></div><div class="line"><span>Pension</span><strong id="pensionAmount">−£0.00</strong></div><div class="line"><span>Postgraduate loan</span><strong id="postgraduateAmount">−£0.00</strong></div><div class="line"><span>University loan</span><strong id="loanAmount">−£0.00</strong></div><div class="line"><span>Employer pension (not deducted)</span><strong id="employerPensionAmount">£0.00</strong></div><p class="help" id="payrollDisclaimer">Estimated deductions, not a payslip guarantee.</p><div class="line total"><span>Estimated take-home</span><strong id="takeHomePay">£0.00</strong></div></div></div></div></section>
 <section class="card pay-schedule-card">
   <div class="card-heading"><div><p class="eyebrow">Pay schedule</p><h2>When are you next paid?</h2></div></div>
@@ -66,5 +73,5 @@
 <section class="page" data-view="savings" hidden><div class="page-title"><div><p class="eyebrow">Savings</p><h1>Build towards what matters.</h1></div><button class="primary-button" id="showSavingsForm">+ Add goal</button></div><div class="three-stats"><article><span>Total saved</span><strong id="totalSaved">£0.00</strong></article><article><span>Combined targets</span><strong id="totalSavingsTargets">£0.00</strong></article><article><span>Still to save</span><strong id="totalStillToSave">£0.00</strong></article></div><section class="card" id="savingsFormCard" hidden><div class="card-heading"><h2 id="savingsFormTitle">Add savings goal</h2><button class="outline-button" id="hideSavingsForm">Close</button></div><form id="savingsForm"><div class="form-grid"><div><label>Goal name</label><input id="goalName"></div><div><label>Target amount</label><input id="goalTarget" type="number" step=".01"></div><div><label>Current savings</label><input id="goalSaved" type="number" step=".01"></div><div class="target-date-fields"><div><label for="goalTargetMonth">Target month</label><select id="goalTargetMonth"><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div><div><label for="goalTargetYear">Target year</label><select id="goalTargetYear"></select></div></div></div><p class="error" id="savingsError"></p><button class="primary-button" id="saveGoalButton">Save goal</button></form></section><div id="savingsList" class="savings-list spaced"></div><div id="emptySavings" class="card empty"><h3>Start your first savings goal</h3><button class="primary-button" id="emptyAddGoal">+ Create goal</button></div></section><section class="data-settings"><div><p class="eyebrow">Data</p><h2>Reset NightBudget</h2><p class="help">Permanently remove locally saved income, bills, balances and savings goals.</p></div><button class="danger-outline-button" id="resetData" type="button">Reset all data</button></section>
 </main>
 <div class="toast" id="toast" aria-live="polite" hidden></div><div class="modal-backdrop" id="confirmModal" hidden><div class="confirm-dialog"><h2 id="confirmTitle">Remove item?</h2><p id="confirmMessage"></p><div class="dialog-actions"><button class="outline-button" id="confirmCancel">Cancel</button><button class="danger-button" id="confirmDelete">Remove</button></div></div></div>
-<footer><div class="container"><span>NightBudget v1.3.1</span><span>Dashboard · Income · Bills · Savings</span></div></footer>
+<footer><div class="container"><span>NightBudget v1.3.2</span><span>Dashboard · Income · Bills · Savings</span></div></footer>
 </body></html>

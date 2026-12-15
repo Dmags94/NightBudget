@@ -1,7 +1,7 @@
 "use strict";
 
-const STORAGE_KEY = "nightBudget.v1.3.1";
-const OLD_KEYS = ["nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
+const STORAGE_KEY = "nightBudget.v1.3.2";
+const OLD_KEYS = ["nightBudget.v1.3.1", "nightBudget.v1.3.0", "nightBudget.v1.2.6", "nightBudget.v1.2.5", "nightBudget.v1.2.4", "nightBudget.v1.2.3", "nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
 
 const loanPlans = {
   none: { threshold: Infinity, rate: 0 },
@@ -28,7 +28,7 @@ const defaults = {
     overtimeHours: 0,
     overtimeRate: 0
   },
-  deductions: { enabled: true, taxRate: 20, taxCode: "1257L", pensionRate: 5, loanPlan: "none", niCategory:"A", pensionBasis:"qualifying", pensionRelief:"netPay", employerRate:3, postgraduate:false, useYtd:false, periodNumber:1, previousTaxable:0, previousTax:0, pensionPreset:"custom", nonCumulative:false },
+  deductions: { enabled: true, taxRate: 20, taxCode: "1257L", pensionRate: 5, loanPlan: "none", niCategory:"A", pensionBasis:"qualifying", pensionRelief:"netPay", employerRate:3, postgraduate:false, useYtd:false, periodNumber:1, previousTaxable:0, previousTax:0, pensionPreset:"custom", nonCumulative:false, preTaxAdjustment:0, postTaxDeduction:0 },
   individualShifts: [],
   bills: [],
   savingsGoals: []
@@ -126,7 +126,7 @@ function loadState() {
       incomeMode: ["manual","shift","individual"].includes(old.incomeMode) ? old.incomeMode : "manual",
       monthlyIncome: positive(old.monthlyIncome),
       shift: { hourlyPay: positive(oldShift.hourlyPay), hoursPerShift: positive(oldShift.hoursPerShift), shiftsPerMonth: positive(oldShift.shiftsPerMonth), sleepInsPerMonth: positive(oldShift.sleepInsPerMonth), sleepInRate: positive(oldShift.sleepInRate ?? oldShift.allowancePerShift), overtimeHours: positive(oldShift.overtimeHours), overtimeRate: positive(oldShift.overtimeRate) },
-      deductions: { enabled: old.deductions?.enabled !== false, taxRate: positive(old.deductions?.taxRate ?? 20), pensionRate: positive(old.deductions?.pensionRate ?? 5), loanPlan: old.deductions?.loanPlan || old.deductions?.studentLoanPlan || "none", taxCode: old.deductions?.taxCode || "1257L", niCategory:old.deductions?.niCategory||"A", pensionBasis:old.deductions?.pensionBasis||"qualifying", pensionRelief:old.deductions?.pensionRelief||"netPay", employerRate:positive(old.deductions?.employerRate??3), postgraduate:Boolean(old.deductions?.postgraduate), useYtd:Boolean(old.deductions?.useYtd), periodNumber:Math.max(1,Math.min(12,Number(old.deductions?.periodNumber)||1)), previousTaxable:positive(old.deductions?.previousTaxable), previousTax:positive(old.deductions?.previousTax), pensionPreset:old.deductions?.pensionPreset||"custom", nonCumulative:Boolean(old.deductions?.nonCumulative) },
+      deductions: { enabled: old.deductions?.enabled !== false, taxRate: positive(old.deductions?.taxRate ?? 20), pensionRate: positive(old.deductions?.pensionRate ?? 5), loanPlan: old.deductions?.loanPlan || old.deductions?.studentLoanPlan || "none", taxCode: old.deductions?.taxCode || "1257L", niCategory:old.deductions?.niCategory||"A", pensionBasis:old.deductions?.pensionBasis||"qualifying", pensionRelief:old.deductions?.pensionRelief||"netPay", employerRate:positive(old.deductions?.employerRate??3), postgraduate:Boolean(old.deductions?.postgraduate), useYtd:Boolean(old.deductions?.useYtd), periodNumber:Math.max(1,Math.min(12,Number(old.deductions?.periodNumber)||1)), previousTaxable:positive(old.deductions?.previousTaxable), previousTax:positive(old.deductions?.previousTax), pensionPreset:old.deductions?.pensionPreset||"custom", nonCumulative:Boolean(old.deductions?.nonCumulative), preTaxAdjustment:positive(old.deductions?.preTaxAdjustment), postTaxDeduction:positive(old.deductions?.postTaxDeduction) },
       individualShifts: Array.isArray(old.individualShifts) ? old.individualShifts : (Array.isArray(old.shiftEntries) ? old.shiftEntries : []),
       bills: (old.bills || old.expenses || []).map((b) => ({ id: b.id || newId(), name: String(b.name || "Bill"), amount: positive(b.amount), dueDay: Math.min(31, Math.max(1, Number.parseInt(b.dueDay || 1))), paid: Boolean(b.paid), repeat: b.repeat === "oneOff" ? "oneOff" : "monthly", createdMonth: b.createdMonth || currentMonthKey(), type: b.type === "savings" ? "savings" : "regular", goalId: b.goalId || "" })),
       savingsGoals: (old.savingsGoals || []).map((g) => ({ id: g.id || newId(), name: String(g.name || "Goal"), target: positive(g.target), saved: positive(g.saved), targetDate: g.targetDate || "" }))
@@ -162,12 +162,18 @@ function overtimePay(){return state.incomeMode==='individual'?selectedShifts().r
 function grossPay() { return basicPay() + sleepPay() + overtimePay(); }
 function deductions(){
   const gross=grossPay();
-  if(!state.deductions.enabled)return {tax:0,ni:0,pension:0,loan:0,postgraduate:0,employerPension:0,takeHome:gross};
+  if(!state.deductions.enabled){
+    const a=state.adjustmentsByMonth?.[state.statusMonth] || {};
+    const pre=Math.min(gross,positive(a.preTaxAdjustment)),post=positive(a.postTaxDeduction);
+    return {preTaxAdjustment:pre,postTaxDeduction:post,assessableGross:gross-pre,tax:0,ni:0,pension:0,loan:0,postgraduate:0,employerPension:0,takeHome:gross-pre-post};
+  }
   const d=state.deductions;
+  const monthlyAdjustments=state.adjustmentsByMonth?.[state.statusMonth] || {preTaxAdjustment:0,postTaxDeduction:0};
   try{
-    const result=NightBudgetPayroll.calculate({gross,period:'monthly',taxCode:d.taxCode,nonCumulative:d.nonCumulative,niCategory:d.niCategory,pensionMethod:d.pensionBasis,pensionRelief:d.pensionRelief,employeePensionRate:d.pensionRate,employerPensionRate:d.employerRate,studentPlan:d.loanPlan==='postgraduate'?'none':d.loanPlan,postgraduate:d.postgraduate||d.loanPlan==='postgraduate',yearToDate:d.useYtd&&!d.nonCumulative?{periodNumber:d.periodNumber,previousTaxablePay:d.previousTaxable,previousTaxPaid:d.previousTax}:null});
-    return {tax:result.tax,ni:result.ni,pension:result.employeePension+result.salarySacrifice,loan:result.studentLoan,postgraduate:result.postgraduateLoan,employerPension:result.employerPension,takeHome:result.takeHome};
-  }catch(error){console.error('Payroll estimate unavailable',error);return {tax:0,ni:0,pension:0,loan:0,postgraduate:0,employerPension:0,takeHome:gross};}
+    const result=NightBudgetPayroll.calculate({gross,period:'monthly',taxCode:d.taxCode,nonCumulative:d.nonCumulative,preTaxAdjustment:monthlyAdjustments.preTaxAdjustment,postTaxDeduction:monthlyAdjustments.postTaxDeduction,niCategory:d.niCategory,pensionMethod:d.pensionBasis,pensionRelief:d.pensionRelief,employeePensionRate:d.pensionRate,employerPensionRate:d.employerRate,studentPlan:d.loanPlan==='postgraduate'?'none':d.loanPlan,postgraduate:d.postgraduate||d.loanPlan==='postgraduate',yearToDate:d.useYtd&&!d.nonCumulative?{periodNumber:d.periodNumber,previousTaxablePay:d.previousTaxable,previousTaxPaid:d.previousTax}:null});
+    $("#payrollDisclaimer").textContent="Estimate only. Verify against your payslip. PAYE table rounding is validated for W1/M1 basic-rate L codes.";
+    return {preTaxAdjustment:result.preTaxAdjustment,postTaxDeduction:result.postTaxDeduction,assessableGross:result.assessableGross,tax:result.tax,ni:result.ni,pension:result.employeePension+result.salarySacrifice,loan:result.studentLoan,postgraduate:result.postgraduateLoan,employerPension:result.employerPension,takeHome:result.takeHome};
+  }catch(error){console.error('Payroll estimate unavailable',error);$("#payrollDisclaimer").textContent="Payroll estimate unavailable. Check your tax code and settings.";return {preTaxAdjustment:0,postTaxDeduction:0,assessableGross:gross,tax:0,ni:0,pension:0,loan:0,postgraduate:0,employerPension:0,takeHome:0};}
 }
 function activeIncome() { return state.incomeMode !== "manual" ? deductions().takeHome : state.monthlyIncome; }
 function billsTotal() { return state.bills.reduce((sum,b)=>sum+b.amount,0); }
@@ -239,7 +245,7 @@ function renderIncome() {
   averageFields.style.display=state.incomeMode==="shift"?"grid":"none";
   individualFields.style.display=state.incomeMode==="individual"?"block":"none";
   const d=deductions();
-  el.basicPay.textContent=money(basicPay()); el.sleepPay.textContent=money(sleepPay()); el.overtimePay.textContent=money(overtimePay()); el.grossPay.textContent=money(grossPay()); el.taxAmount.textContent=`−${money(d.tax)}`;$("#niAmount").textContent=`−${money(d.ni)}`; el.pensionAmount.textContent=`−${money(d.pension)}`; el.loanAmount.textContent=`−${money(d.loan)}`;$("#postgraduateAmount").textContent=`−${money(d.postgraduate)}`;$("#employerPensionAmount").textContent=money(d.employerPension); el.takeHomePay.textContent=money(d.takeHome);
+  $("#payrollGrossBefore").textContent=money(grossPay());$("#payrollPreTaxLine").textContent=`−${money(d.preTaxAdjustment)}`;$("#payrollPostTaxLine").textContent=`−${money(d.postTaxDeduction)}`;$("#payrollAssessableGross").textContent=money(d.assessableGross);el.basicPay.textContent=money(basicPay()); el.sleepPay.textContent=money(sleepPay()); el.overtimePay.textContent=money(overtimePay()); el.grossPay.textContent=money(grossPay()); el.taxAmount.textContent=`−${money(d.tax)}`;$("#niAmount").textContent=`−${money(d.ni)}`; el.pensionAmount.textContent=`−${money(d.pension)}`; el.loanAmount.textContent=`−${money(d.loan)}`;$("#postgraduateAmount").textContent=`−${money(d.postgraduate)}`;$("#employerPensionAmount").textContent=money(d.employerPension); el.takeHomePay.textContent=money(d.takeHome);
   const income=activeIncome(), bills=billsTotal(), remainder=income-bills, allocation=income>0?bills/income*100:0;
   el.projectionIncome.textContent=money(income); el.projectionBills.textContent=money(bills); el.projectionBillCount.textContent=`${state.bills.length} ${state.bills.length===1?"bill":"bills"}`; el.projectionRemainder.textContent=money(remainder); el.projectionRemainderCard.classList.toggle("negative",remainder<0); el.allocationPercent.textContent=`${Math.round(allocation)}%`; el.progressFill.style.width=`${Math.min(allocation,100)}%`; el.allocationBills.textContent=`${money(bills)} in bills`; el.allocationIncome.textContent=`of ${money(income)}`; el.allocationMessage.textContent=income===0?"Add income to see the monthly projection.":remainder<0?`Bills exceed projected income by ${money(Math.abs(remainder))}.`:`${money(remainder)} projected to remain after monthly bills.`;
   el.shortfallWarning.hidden = !(bills > income);
@@ -460,7 +466,7 @@ $("#addIndividualShift").addEventListener('click',()=>{const date=$("#individual
 
 function fillPayrollSettings(){
  const d=state.deductions;
- const fields={payrollNiCategory:d.niCategory,payrollPensionBasis:d.pensionBasis,payrollPensionRelief:d.pensionRelief,payrollEmployerRate:d.employerRate,payrollPeriod:d.periodNumber,payrollPreviousTaxable:d.previousTaxable,payrollPreviousTax:d.previousTax};
+ const fields={payrollNiCategory:d.niCategory,payrollPensionBasis:d.pensionBasis,payrollPensionRelief:d.pensionRelief,payrollEmployerRate:d.employerRate,payrollPeriod:d.periodNumber,payrollPreviousTaxable:d.previousTaxable,payrollPreviousTax:d.previousTax,payrollPreTaxAdjustment:(state.adjustmentsByMonth?.[state.statusMonth]?.preTaxAdjustment||0),payrollPostTaxDeduction:(state.adjustmentsByMonth?.[state.statusMonth]?.postTaxDeduction||0)};
  Object.entries(fields).forEach(([id,value])=>{const input=$("#"+id);if(input)input.value=value;});
  $("#payrollPostgraduate").checked=d.postgraduate;
  $("#payrollUseYtd").checked=d.useYtd;$("#payrollNonCumulative").checked=d.nonCumulative;$("#pensionPreset").value=d.pensionPreset;
@@ -475,10 +481,17 @@ $("#pensionPreset").addEventListener("change",event=>{
  }
  update();
 });
-const payrollBindings={payrollNiCategory:'niCategory',payrollPensionBasis:'pensionBasis',payrollPensionRelief:'pensionRelief',payrollEmployerRate:'employerRate',payrollPostgraduate:'postgraduate',payrollUseYtd:'useYtd',payrollPeriod:'periodNumber',payrollPreviousTaxable:'previousTaxable',payrollPreviousTax:'previousTax'};
+const payrollBindings={payrollNiCategory:'niCategory',payrollPensionBasis:'pensionBasis',payrollPensionRelief:'pensionRelief',payrollEmployerRate:'employerRate',payrollPostgraduate:'postgraduate',payrollUseYtd:'useYtd',payrollPeriod:'periodNumber',payrollPreviousTaxable:'previousTaxable',payrollPreviousTax:'previousTax',payrollPreTaxAdjustment:'preTaxAdjustment',payrollPostTaxDeduction:'postTaxDeduction'};
 Object.entries(payrollBindings).forEach(([id,key])=>{
  const input=$("#"+id);
  input.addEventListener('change',()=>{
+  if(key==='preTaxAdjustment'||key==='postTaxDeduction'){
+    if(!state.adjustmentsByMonth)state.adjustmentsByMonth={};
+    const record=state.adjustmentsByMonth[state.statusMonth] || {preTaxAdjustment:0,postTaxDeduction:0};
+    record[key]=positive(input.value);
+    state.adjustmentsByMonth[state.statusMonth]=record;
+    update();return;
+  }
   state.deductions[key]=input.type==='checkbox'?input.checked:input.type==='number'||id==='payrollPeriod'?positive(input.value):input.value;
   update();
  });

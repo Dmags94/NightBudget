@@ -70,3 +70,5 @@
 .payroll-settings,.payroll-ytd{margin:14px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--raised)}.payroll-settings summary,.payroll-ytd summary{cursor:pointer;color:var(--accent);font-weight:750;padding:5px 0}.payroll-settings .form-grid,.payroll-ytd .form-grid{margin-top:12px}.payroll-settings .check{margin-top:12px}@media(max-width:600px){.payroll-settings .form-grid,.payroll-ytd .form-grid{grid-template-columns:1fr}.payroll-settings{padding:10px}}
 
 #customTaxCode:not([hidden]){margin-top:8px}.payroll-settings .check{align-self:end}
+
+.payroll-adjustments{margin:14px 0;padding:12px;border:1px solid var(--border);border-radius:12px}.payroll-adjustments h4{margin:0 0 6px;color:var(--accent)}.payroll-adjustments .form-grid{margin-top:10px}
