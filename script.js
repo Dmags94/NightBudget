@@ -1,7 +1,7 @@
 "use strict";
 
-const STORAGE_KEY = "nightBudget.v1.2.2";
-const OLD_KEYS = ["nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
+const STORAGE_KEY = "nightBudget.v1.2.3";
+const OLD_KEYS = ["nightBudget.v1.2.2", "nightBudget.v1.2.1", "nightBudget.v1.2.0", "nightBudget.v1.1.0", "nightBudget.v1.0.0", "nightBudget.v0.9.9.1", "nightBudget.v0.9.9", "nightBudget.v0.9.6", "nightBudget.v0.9.5", "nightBudget.v0.9.2", "nightBudget.v0.9.1", "nightBudget.v0.9", "nightBudget.v0.8", "nightBudget.v0.7"];
 
 const loanPlans = {
   none: { threshold: Infinity, rate: 0 },
@@ -274,7 +274,7 @@ el.balance.addEventListener("input",(e)=>{state.currentBalance=number(e.target.v
   update();
   fill();
   showToast("Payday updated");
-}); el.incomeModes.forEach((i)=>i.addEventListener("change",(e)=>{state.incomeMode=e.target.value;update();})); el.monthlyIncome.addEventListener("input",(e)=>{state.monthlyIncome=positive(e.target.value);update();}); Object.keys(state.shift).forEach((k)=>el[k].addEventListener("input",(e)=>{state.shift[k]=positive(e.target.value);update();})); el.applyDeductions.addEventListener("change",(e)=>{state.deductions.enabled=e.target.checked;update();}); $("#taxCode").addEventListener("change",e=>{state.deductions.taxCode=e.target.value;update();}); el.pensionRate.addEventListener("input",(e)=>{state.deductions.pensionRate=positive(e.target.value);update();}); el.loanPlan.addEventListener("change",(e)=>{state.deductions.loanPlan=e.target.value;update();});
+}); el.incomeModes.forEach((i)=>i.addEventListener("change",(e)=>{state.incomeMode=e.target.value;update();if(state.incomeMode==="individual")requestAnimationFrame(()=>$("#individualShiftFields").scrollIntoView({behavior:"smooth",block:"start"}));})); el.monthlyIncome.addEventListener("input",(e)=>{state.monthlyIncome=positive(e.target.value);update();}); Object.keys(state.shift).forEach((k)=>el[k].addEventListener("input",(e)=>{state.shift[k]=positive(e.target.value);update();})); el.applyDeductions.addEventListener("change",(e)=>{state.deductions.enabled=e.target.checked;update();}); $("#taxCode").addEventListener("change",e=>{state.deductions.taxCode=e.target.value;update();}); el.pensionRate.addEventListener("input",(e)=>{state.deductions.pensionRate=positive(e.target.value);update();}); el.loanPlan.addEventListener("change",(e)=>{state.deductions.loanPlan=e.target.value;update();});
 el.previousMonth.addEventListener("click", () => {
   const previousKey = previousMonthKey(state.statusMonth);
   const previousLabel = formatBudgetMonth(previousKey);
@@ -312,7 +312,7 @@ el.startNextMonth.addEventListener("click", () => {
   );
 });
 
-function showBillForm(b=null){editingBillId=b?.id||null;el.billFormCard.hidden=false;el.billFormTitle.textContent=b?"Edit bill":"Add bill";el.saveBillButton.textContent=b?"Update bill":"Save bill";el.billName.value=b?.name||"";el.billAmount.value=b?.amount||"";el.billDueDay.value=b?.dueDay||"";el.billRepeat.value=b?.repeat||"monthly";el.billPaid.checked=b?.paid||false;}
+function showBillForm(b=null){showPage("bills");editingBillId=b?.id||null;el.billFormCard.hidden=false;el.billFormTitle.textContent=b?"Edit bill":"Add bill";el.saveBillButton.textContent=b?"Update bill":"Save bill";el.billName.value=b?.name||"";el.billAmount.value=b?.amount||"";el.billDueDay.value=b?.dueDay||"";el.billRepeat.value=b?.repeat||"monthly";el.billPaid.checked=b?.paid||false;requestAnimationFrame(()=>{el.billFormCard.scrollIntoView({behavior:"smooth",block:"start"});});}
 el.showBillForm.addEventListener("click",()=>showBillForm()); el.emptyAddBill.addEventListener("click",()=>showBillForm()); el.hideBillForm.addEventListener("click",()=>{el.billFormCard.hidden=true;}); el.billFilter.addEventListener("change",renderBills);
 el.billForm.addEventListener("submit",(e)=>{e.preventDefault();const name=el.billName.value.trim(),amount=number(el.billAmount.value),day=parseInt(el.billDueDay.value);if(!name||amount<=0||!Number.isInteger(day)||day<1||day>31){el.billError.textContent="Enter a name, positive amount and due day from 1 to 31.";return;}const data={name,amount,dueDay:day,paid:el.billPaid.checked,repeat:el.billRepeat.value,createdMonth:currentMonthKey()};if(editingBillId){const b=state.bills.find((x)=>x.id===editingBillId);if(b)Object.assign(b,data);}else state.bills.push({id:newId(),...data});el.billFormCard.hidden=true;editingBillId=null;el.billForm.reset();showToast("Bill saved");update();});
 el.billList.addEventListener("click",(e)=>{const edit=e.target.closest("[data-edit-bill]"),toggle=e.target.closest("[data-toggle-bill]"),remove=e.target.closest("[data-remove-bill]");if(edit){showBillForm(state.bills.find((b)=>b.id===edit.dataset.editBill));}if(toggle){const b=state.bills.find((x)=>x.id===toggle.dataset.toggleBill);if(b)b.paid=!b.paid;update();}if(remove){const b=state.bills.find((x)=>x.id===remove.dataset.removeBill);if(b)confirm(`Remove ${b.name}?`,"This will remove the bill.",()=>{state.bills=state.bills.filter((x)=>x.id!==b.id);update();});}});
@@ -329,6 +329,7 @@ function populateGoalYears(selectedYear = "") {
 }
 
 function showSavingsForm(g = null) {
+  showPage("savings");
   editingGoalId = g?.id || null;
   el.savingsFormCard.hidden = false;
   el.savingsFormTitle.textContent = g ? "Edit savings goal" : "Add savings goal";
@@ -339,6 +340,7 @@ function showSavingsForm(g = null) {
   const [year, month] = (g?.targetDate || "").split("-");
   populateGoalYears(year);
   el.goalTargetMonth.value = month || String(new Date().getMonth() + 1).padStart(2, "0");
+  requestAnimationFrame(()=>el.savingsFormCard.scrollIntoView({behavior:"smooth",block:"start"}));
 }
 el.showSavingsForm.addEventListener("click",()=>showSavingsForm());el.emptyAddGoal.addEventListener("click",()=>showSavingsForm());el.hideSavingsForm.addEventListener("click",()=>el.savingsFormCard.hidden=true);el.savingsForm.addEventListener("submit",(e)=>{e.preventDefault();const name=el.goalName.value.trim(),target=number(el.goalTarget.value),saved=positive(el.goalSaved.value),targetDate=`${el.goalTargetYear.value}-${el.goalTargetMonth.value}`;el.savingsError.textContent="";if(!name||target<=0){el.savingsError.textContent="Enter a goal name and positive target amount.";return;}if(monthsTo(targetDate)===0){el.savingsError.textContent="Choose a target month after the current month.";return;}const data={name,target,saved,targetDate};if(editingGoalId){const g=state.savingsGoals.find((x)=>x.id===editingGoalId);if(g)Object.assign(g,data);}else state.savingsGoals.push({id:newId(),...data});editingGoalId=null;el.savingsFormCard.hidden=true;el.savingsForm.reset();showToast("Savings goal saved");update();});
 el.savingsList.addEventListener("click", (event) => {
