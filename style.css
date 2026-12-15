@@ -88,3 +88,29 @@
 
 /* v1.5 account flow */
 .account-controls{display:flex;align-items:center;gap:8px;justify-self:end;flex-wrap:wrap;font-size:.75rem;color:var(--muted)}.account-controls button{min-height:36px;padding:6px 9px}.account-gate:not([hidden]){position:fixed;inset:0;z-index:2000;background:rgba(6,12,20,.96);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto}.account-panel{width:min(100%,470px);max-height:calc(100dvh - 28px);overflow:auto;border:1px solid var(--border);border-radius:20px;padding:24px;background:var(--card);box-shadow:0 20px 80px #0009}.account-panel h1{font-size:clamp(1.8rem,6vw,2.7rem)}.account-subtitle{color:var(--muted)}.account-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:20px 0;padding:4px;border:1px solid var(--border);border-radius:10px}.account-tabs button{border:0;background:transparent;color:var(--muted);padding:10px 5px;border-radius:8px;font-size:.8rem;font-weight:700}.account-tabs button.active{background:var(--raised);color:var(--accent)}#accountAuthFields label{margin-top:13px}#accountSubmit{width:100%;margin-top:12px}.account-links{display:flex;justify-content:center;margin:12px}.text-button{border:0;background:transparent;color:var(--accent);padding:8px}.account-settings{margin-top:15px}.account-settings button{margin:8px 8px 0 0}.account-gate :focus-visible{outline:3px solid var(--accent);outline-offset:3px}@media(max-width:600px){.topbar-inner{grid-template-columns:1fr auto}.account-controls{grid-column:1/-1;grid-row:3;justify-content:center;margin-bottom:10px}.account-panel{padding:18px}.account-tabs button{font-size:.7rem}}
+
+/* v1.5.1 authentication and onboarding polish */
+.setup-overlay:not([hidden]){background:rgba(3,8,13,.96);backdrop-filter:blur(8px)}
+.setup-panel{background:#1b2530;border-color:#405063;box-shadow:0 28px 90px #000c;}
+.setup-step{padding:16px;border:1px solid #36495a;border-radius:14px;background:#131d27;}
+.setup-panel>p,.setup-step .help{color:#b6c5d2}
+.setup-meter{height:6px;border-radius:99px;background:#354452;overflow:hidden;margin-bottom:18px}
+.setup-meter span{display:block;height:100%;width:20%;background:var(--accent);transition:width .2s ease}
+.account-gate:not([hidden]){background:rgba(5,11,17,.98)}
+.account-panel{background:#19232e;border:1px solid #364655;box-shadow:0 26px 75px #000a}
+.account-panel input{min-height:50px;background:#0d1721;border-color:#425263;transition:border-color .18s,box-shadow .18s}
+.account-tabs{background:#101923;gap:4px;border-color:#384957}
+.account-tabs button{min-height:46px;transition:background .16s,color .16s}
+.account-tabs button.active{background:#28413f;color:#70f1d1}
+.account-tabs button:focus-visible,.account-panel button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.account-panel .primary-button{min-height:50px;transition:filter .15s,transform .15s}
+.account-panel .primary-button:active{transform:scale(.985)}
+.account-panel .primary-button:disabled{opacity:.75;cursor:wait}
+.auth-notice:not([hidden]){padding:12px 14px;margin:14px 0 4px;border-radius:11px;font-size:.86rem;line-height:1.5;background:#17332f;border:1px solid #327f6e;color:#b6ffea}
+.auth-notice[data-kind=error]{background:#352b20;border-color:#856331;color:#ffe2a6}
+.auth-notice[data-kind=info]{background:#192e40;border-color:#356184;color:#c4e7ff}
+.password-wrap{position:relative}
+.password-wrap input{padding-right:72px}
+.password-toggle{position:absolute;right:7px;top:7px;min-height:36px;padding:0 11px;border:0;border-radius:7px;background:#273846;color:#c8e4e5;font-weight:750}
+.account-settings button{min-height:44px}
+@media(max-width:600px){.account-gate:not([hidden]){padding:12px;align-items:center}.account-panel{padding:20px 17px;border-radius:18px}.account-tabs button{font-size:.78rem}.setup-panel{padding:20px 17px}.setup-step{padding:13px}}

@@ -10,7 +10,29 @@
   let view = 'login', session = null, saveTimer = null, saving = Promise.resolve();
   let version = 0, lastSaved = 0, guestDraft = null, recovery = false;
   const status = text => { $('accountSyncStatus').textContent=text; };
-  const message = text => { $('accountAuthError').textContent=text; };
+  const message = (text, kind='error') => {
+      const notice=$('accountAuthError');
+      notice.textContent=text;
+      notice.hidden=!text;
+      notice.dataset.kind=kind;
+      notice.setAttribute('role',kind==='error'?'alert':'status');
+    };
+    const REDIRECT = 'https://dmags94.github.io/NightBudget/';
+    let busy=false;
+    function setBusy(value){
+      busy=value;
+      $('accountSubmit').disabled=value;
+      $('accountSubmit').classList.toggle('is-busy',value);
+      $('accountSubmit').textContent=value?'Please wait…':({login:'Sign in',register:'Create free account',guest:'Continue as guest',reset:'Send password reset',recover:'Save new password'})[view];
+    }
+    function friendlyError(err){
+      if(!navigator.onLine)return 'You appear to be offline. Reconnect and try again.';
+      const text=String(err?.message||'Something went wrong. Please try again.');
+      if(/invalid login credentials/i.test(text))return 'Email or password not recognised. Please try again.';
+      if(/email not confirmed/i.test(text))return 'Please verify your email before signing in.';
+      if(/failed to fetch|networkerror/i.test(text))return 'Unable to connect. Check your connection and try again.';
+      return text;
+    }
   function remember(s) {
     session = s;
     if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
@@ -49,7 +71,7 @@
     gate.hidden=true;status('Guest: not saved');$('accountIdentity').textContent='Guest';
     $('accountSettingsStatus').textContent='Guest mode: your changes disappear on refresh.';
     $('accountButton').textContent='Create account';$('accountSettingsButton').textContent='Create account';
-    $('deleteAccountButton').hidden=true;
+    $('deleteAccountButton').hidden=true;$('accountChangePassword').hidden=true;
     window.openNightBudgetSetup?.();
   }
   function openGate(next='login') {gate.hidden=false;setView(next);}
@@ -57,14 +79,14 @@
     view=next;message('');recovery=false;
     $('accountAuthFields').hidden=next==='guest';
     $('accountPassword').required=next==='login'||next==='register';
-    $('accountEmail').required=next!=='guest'&&next!=='recover';
+    $('accountEmail').required=next==='login'||next==='register'||next==='reset';
     $('accountEmail').hidden=next==='recover';
     document.querySelector('label[for=accountEmail]').hidden=next==='recover';
     $('accountForgot').hidden=next!=='login';$('accountBack').hidden=next!=='reset'&&next!=='recover';
-    $('accountPassword').autocomplete=next==='register'?'new-password':'current-password';
+    $('accountPassword').autocomplete=(next==='register'||next==='recover')?'new-password':'current-password';
     $('accountSubmit').textContent=({login:'Sign in',register:'Create free account',guest:'Continue as guest',reset:'Send password reset',recover:'Save new password'})[next];
-    if(next==='reset'||next==='recover'){$('accountAuthFields').hidden=false;$('accountPassword').parentElement.hidden=false;$('accountPassword').hidden=next==='reset';$('accountPassword').required=next==='recover';}
-    else $('accountPassword').hidden=false;
+    if(next==='reset'||next==='recover'){$('accountAuthFields').hidden=false;$('accountPassword').parentElement.hidden=false;$('accountPassword').hidden=next==='reset';$('accountShowPassword').hidden=next==='reset';$('accountPassword').required=next==='recover';}
+    else {$('accountPassword').hidden=false;$('accountShowPassword').hidden=false;}
     $('accountAuthHint').textContent=next==='guest'?'Nothing is saved in guest mode.':next==='register'?'Verify your email address before signing in.':next==='reset'?'We will email a password reset link.':next==='recover'?'Choose a new password with at least 8 characters.':'Your saved budget will load after signing in.';
     document.querySelectorAll('[data-auth-view]').forEach(b=>b.classList.toggle('active',b.dataset.authView===next));
   }
@@ -116,7 +138,7 @@
     $('accountIdentity').textContent=s.user.email||'Signed in';
     $('accountButton').textContent='Sign out';$('accountSettingsButton').textContent='Sign out';
     $('accountSettingsStatus').textContent='Signed in. Your budget is stored in your private Supabase account.';
-    $('deleteAccountButton').textContent='Delete saved budget';$('deleteAccountButton').hidden=false;status('Cloud connected');
+    $('deleteAccountButton').textContent='Delete my account';$('deleteAccountButton').hidden=false;$('accountChangePassword').hidden=false;status('Cloud connected');
     if(!cloud){
       const legacy=getLegacyBudget();
       if(guestDraft || legacy){
@@ -136,28 +158,28 @@
     openGate('login');
   }
   async function handleSubmit(event){
-    event.preventDefault();message('');$('accountSubmit').disabled=true;
+    event.preventDefault();if(busy)return;message('');setBusy(true);
     try{
       const email=$('accountEmail').value.trim();const password=$('accountPassword').value;
       if(view==='guest'){activateGuest();return;}
       if(view==='register'){
         if(password.length<8)throw Error('Use at least 8 characters.');
         if(accountMode==='guest')guestDraft=getBudgetSnapshot();
-        const data=await request('/auth/v1/signup',{method:'POST',token:null,body:{email,password}});
+        const data=await request('/auth/v1/signup',{method:'POST',token:null,body:{email,password,email_redirect_to:REDIRECT}});
         if(data?.access_token&&data?.user)await signedIn(data);
-        else message('Check your email to verify your account. Return here and sign in after confirming.');
+        else message('Check your email to verify your account. The link should return you to NightBudget.', 'success');
       }else if(view==='login'){
         if(accountMode==='guest')guestDraft=getBudgetSnapshot();
-        const data=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password}});
+        const data=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password,email_redirect_to:REDIRECT}});
         data.expires_at=Math.floor(Date.now()/1000)+(data.expires_in||3600);
         await signedIn(data);
       }else if(view==='reset'){
-        await request('/auth/v1/recover',{method:'POST',token:null,body:{email}});
-        message('If that address has an account, a reset link will be sent.');
+        await request('/auth/v1/recover',{method:'POST',token:null,body:{email,redirect_to:REDIRECT}});
+        message('If that address has an account, a reset link will be sent.', 'success');
       }else if(view==='recover'){
         if(password.length<8)throw Error('Use at least 8 characters.');
         await authorized('/auth/v1/user',{method:'PUT',body:{password}});
-        message('Password updated. You can continue using NightBudget.');
+        message('Password updated. You can continue using NightBudget.', 'success');
         setTimeout(()=>{gate.hidden=true;},1000);
       }
     }catch(err){message(err.message);}
@@ -196,6 +218,22 @@
   window.NightBudgetAccounts={clearBudget,flush};
   document.querySelectorAll('[data-auth-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.authView)));
   $('accountAuthForm').addEventListener('submit',handleSubmit);
+    $('accountShowPassword').addEventListener('click',()=>{
+      const input=$('accountPassword');
+      const visible=input.type==='password';
+      input.type=visible?'text':'password';
+      $('accountShowPassword').textContent=visible?'Hide':'Show';
+      $('accountShowPassword').setAttribute('aria-pressed',String(visible));
+    });
+    $('accountChangePassword').addEventListener('click',()=>{
+      if(accountMode==='signed-in')openGate('recover');
+    });
+    window.addEventListener('online',()=>{
+      if(accountMode==='signed-in'&&version!==lastSaved)flush().catch(()=>{});
+    });
+    window.addEventListener('offline',()=>{
+      if(accountMode==='signed-in')status('Offline — changes waiting to save');
+    });
   $('accountForgot').addEventListener('click',()=>setView('reset'));
   $('accountBack').addEventListener('click',()=>setView('login'));
   $('accountButton').addEventListener('click',()=>{
@@ -215,12 +253,24 @@
       saving.then(()=>{resetBudgetInMemory();status('Cloud budget deleted');}).catch(err=>alert(err.message));
     },'Delete budget');
   },true);
-  $('deleteAccountButton').addEventListener('click',()=>{
-    confirm('Delete saved cloud budget?', 'This permanently deletes your cloud budget but keeps your login account.', ()=>{
-      clearTimeout(saveTimer);saving=saving.catch(()=>{}).then(()=>clearBudget());
-      saving.then(()=>{resetBudgetInMemory();status('Cloud budget deleted');}).catch(err=>alert(err.message));
-    }, 'Delete budget');
-  });
+    $('deleteAccountButton').addEventListener('click',()=>{
+      if(accountMode!=='signed-in'||!session)return;
+      confirm('Permanently delete your account?',
+        'This removes your login and saved budget. This cannot be undone. The secure deletion function must first be installed in Supabase.',
+        async()=>{
+          clearTimeout(saveTimer);
+          try{
+            // Only a security-definer server-side RPC may remove auth.users.
+            // Never put an admin key in browser code.
+            await authorized('/rest/v1/rpc/delete_my_nightbudget_account',{method:'POST',body:{}});
+            remember(null);setAccountMode('locked');setCloudSaveHook(null);
+            resetBudgetInMemory();status('');$('accountIdentity').textContent='';
+            openGate('login');message('Your account was deleted.', 'success');
+          }catch(err){
+            alert('Account was NOT deleted. '+friendlyError(err)+' Check that the secure deletion function is installed.');
+          }
+        },'Delete account');
+    });
   $('confirmLegacyImport').addEventListener('click',async()=>{
     const draft=guestDraft||getLegacyBudget();
     if(!draft)return;

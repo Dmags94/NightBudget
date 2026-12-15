@@ -1,34 +1,29 @@
-NightBudget v1.5.0 - Accounts & Guest Mode (TEST BUILD)
+NightBudget v1.5.1 - Authentication & onboarding polish (TEST BUILD)
 
-FILES TO DEPLOY TOGETHER:
-index.html
-style.css
-script.js
-payroll-engine.js
-account.js
+Deploy together: index.html, style.css, script.js, payroll-engine.js, account.js.
+Do not upload the SQL file to GitHub Pages as an application file.
 
-WHAT CHANGED
-- Supabase email/password sign-up, sign-in, verification return and password recovery
-- Guest mode keeps budget data only in memory (refresh clears it)
-- Signed-in budgets use public.user_budgets with user_id and budget_data
-- Existing local budget is offered for explicit import when the cloud account has no budget
-- Sign out clears the displayed budget
-- Save status displays cloud success or failure
-- Signed-in reset deletes the saved cloud budget, not the login identity
+Changes:
+- Explicit email confirmation and password-reset redirect to NightBudget.
+- Auth feedback cards: success in teal, errors in amber, no alarming red for routine messages.
+- Better mobile registration controls, show/hide password, busy button feedback.
+- More opaque guided setup with step progress bar and clearer contrast.
+- Signed-in change password action.
+- Offline/save retry status and clearer network errors.
+- Secure account deletion button calls an opt-in server-side RPC (see SQL file).
 
-IMPORTANT BEFORE PUBLIC RELEASE
-1. Keep a backup of v1.4.2 and any important financial information.
-2. Do NOT add your database password or Supabase secret/service-role key to any file.
-3. Verify user_budgets RLS and grants in Supabase, including cross-account tests.
-4. Configure production SMTP. Supabase default email service restricts recipients.
-5. Test email confirmation and password recovery using the live HTTPS site.
-6. Test real cloud saves and reloads with two separate test accounts.
-7. Guest work is not guaranteed to survive email confirmation if it opens in a new tab.
-8. This is a prototype. No live Supabase authentication or database requests were executed during local tests.
-9. Users must avoid using shared browsers: auth session tokens are held in browser localStorage.
-10. Multiple tabs/devices editing simultaneously may overwrite each other's budget; no conflict-resolution UI yet.
+IMPORTANT: To enable Delete my account, review and execute the included
+SUPABASE-account-deletion.sql in your project's Supabase SQL Editor.
+Until installed, deletion fails safely and leaves the account untouched.
+This is not a client-side account deletion; never expose service-role keys.
 
-DEPLOYMENT
-Upload all five files to the root of the GitHub Pages NightBudget repository.
-Ensure the configured Supabase Site URL and allowed redirect URL match your live HTTPS address.
-This build uses the publishable key only and does not contain a Supabase secret key.
+Before public release:
+- Verify database RLS with direct cross-user API tests.
+- Test password reset and confirmation emails on the live URL.
+- Configure custom SMTP for external testers.
+- Test offline saving and simultaneous-device editing; last-write-wins remains.
+- Back up user budgets before deploying.
+- Browser sessions are still held in localStorage; avoid shared devices.
+- Test the account deletion RPC using disposable test accounts only.
+
+Existing budget and payroll calculations are unchanged.

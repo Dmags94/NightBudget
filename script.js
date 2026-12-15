@@ -588,7 +588,7 @@ window.addEventListener("error",event=>{const toast=document.querySelector("#toa
   const positiveOrZero=(value,max=100000)=>{const n=Number(value);return Number.isFinite(n)?Math.max(0,Math.min(max,n)):0;};
   function draw(){
     steps.forEach((node,index)=>node.hidden=index!==step);
-    input('setupProgress').textContent=`Step ${step+1} of ${steps.length}`;
+    input('setupProgress').textContent=`Step ${step+1} of ${steps.length}`;input('setupMeterFill').style.width=`${(step+1)/steps.length*100}%`;
     input('setupTitle').textContent=titles[step];
     next.textContent=step===steps.length-1?'Go to NightBudget':'Continue';
     back.hidden=step===0;
