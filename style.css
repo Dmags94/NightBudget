@@ -54,3 +54,9 @@
 /* v0.9.9.1 budget month navigation */
 .period-actions { display:flex; gap:8px; flex-wrap:wrap; }
 @media(max-width:600px){.period-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.period-actions button{width:100%}}
+
+.segmented:has(input[value="individual"]){grid-template-columns:repeat(3,minmax(0,1fr))}.shift-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:.82rem}.shift-row button{border:1px solid var(--border);background:transparent;color:var(--muted);padding:6px 10px;border-radius:8px}#individualShiftFields{margin-top:14px}#addIndividualShift{margin-top:12px}@media(max-width:600px){.segmented span{font-size:.7rem;padding:9px 4px}.main{padding-top:15px}.page-title{margin-bottom:12px}.card{padding:13px}.spaced{margin-top:10px}}
+
+@media(max-width:600px){#individualShiftFields .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.shift-row{flex-wrap:wrap}.shift-row span{overflow-wrap:anywhere}}
+
+#individualSleepRateCustom:not([hidden]){margin-top:8px}#individualError:not(:empty){padding:9px;border:1px solid var(--red);border-radius:8px}.shift-row{overflow-wrap:anywhere}input[list]{appearance:auto}
