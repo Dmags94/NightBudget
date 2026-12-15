@@ -1,4 +1,4 @@
-NightBudget v1.5.2 - Authentication & onboarding polish (TEST BUILD)
+NightBudget v1.5.3 - Authentication & onboarding polish (TEST BUILD)
 
 Deploy together: index.html, style.css, script.js, payroll-engine.js, account.js.
 Do not upload the SQL file to GitHub Pages as an application file.
@@ -27,3 +27,5 @@ Before public release:
 - Test the account deletion RPC using disposable test accounts only.
 
 Existing budget and payroll calculations are unchanged.
+
+Authentication rebuild: one async submit handler with try/catch/finally; resets busy state on success/error, sign-out and view change. Stale responses ignored.

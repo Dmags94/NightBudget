@@ -19,6 +19,7 @@
     };
     const REDIRECT = 'https://dmags94.github.io/NightBudget/';
     let busy=false;
+    let authAttempt=0;
     function setBusy(value){
       busy=value;
       $('accountSubmit').disabled=value;
@@ -74,9 +75,9 @@
     $('deleteAccountButton').hidden=true;$('accountChangePassword').hidden=true;
     window.openNightBudgetSetup?.();
   }
-  function openGate(next='login') {gate.hidden=false;setView(next);}
+  function openGate(next='login') {setBusy(false);gate.hidden=false;setView(next);}
   function setView(next) {
-    view=next;message('');recovery=false;
+    authAttempt++;view=next;setBusy(false);message('');recovery=false;
     $('accountAuthFields').hidden=next==='guest';
     $('accountPassword').required=next==='login'||next==='register';
     $('accountEmail').required=next==='login'||next==='register'||next==='reset';
@@ -155,35 +156,48 @@
     }
     clearTimeout(saveTimer);remember(null);setAccountMode('locked');setCloudSaveHook(null);
     resetBudgetInMemory();status('');$('accountIdentity').textContent='';
+    $('accountAuthForm').reset();
+    $('accountPassword').type='password';
+    $('accountShowPassword').textContent='Show';
     openGate('login');
   }
   async function handleSubmit(event){
-    event.preventDefault();if(busy)return;message('');setBusy(true);
+    event.preventDefault();
+    if(busy)return;
+    const attempt=++authAttempt;
+    const action=view;
+    message('');setBusy(true);
     try{
-      const email=$('accountEmail').value.trim();const password=$('accountPassword').value;
-      if(view==='guest'){activateGuest();return;}
-      if(view==='register'){
+      const email=$('accountEmail').value.trim();
+      const password=$('accountPassword').value;
+      if(action==='guest'){activateGuest();return;}
+      if(action==='register'){
         if(password.length<8)throw Error('Use at least 8 characters.');
         if(accountMode==='guest')guestDraft=getBudgetSnapshot();
         const data=await request('/auth/v1/signup',{method:'POST',token:null,body:{email,password,email_redirect_to:REDIRECT}});
+        if(attempt!==authAttempt)return;
         if(data?.access_token&&data?.user)await signedIn(data);
-        else message('Check your email to verify your account. The link should return you to NightBudget.', 'success');
-      }else if(view==='login'){
+        else message('Check your email to verify your account. The link should return you to NightBudget.','success');
+      }else if(action==='login'){
         if(accountMode==='guest')guestDraft=getBudgetSnapshot();
-        const data=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password,email_redirect_to:REDIRECT}});
+        const data=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password}});
+        if(attempt!==authAttempt)return;
         data.expires_at=Math.floor(Date.now()/1000)+(data.expires_in||3600);
         await signedIn(data);
-      }else if(view==='reset'){
+      }else if(action==='reset'){
         await request('/auth/v1/recover',{method:'POST',token:null,body:{email,redirect_to:REDIRECT}});
-        message('If that address has an account, a reset link will be sent.', 'success');
-      }else if(view==='recover'){
+        if(attempt===authAttempt)message('If that address has an account, a reset link will be sent.','success');
+      }else if(action==='recover'){
         if(password.length<8)throw Error('Use at least 8 characters.');
         await authorized('/auth/v1/user',{method:'PUT',body:{password}});
-        message('Password updated. You can continue using NightBudget.', 'success');
-        setTimeout(()=>{gate.hidden=true;},1000);
+        if(attempt===authAttempt){message('Password updated.','success');setTimeout(()=>{gate.hidden=true;},1000);}
       }
-    }catch(err){message(err.message);}
-    finally{$('accountSubmit').disabled=false;}
+    }catch(err){
+      if(attempt===authAttempt)message(friendlyError(err),'error');
+    }finally{
+      // Restore the internal flag AND the visual button, including after errors.
+      if(attempt===authAttempt)setBusy(false);
+    }
   }
   async function bootstrap(){
     // Supabase email verification and recovery links may include tokens in the fragment.
