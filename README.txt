@@ -1,4 +1,4 @@
-NightBudget v1.5.1 - Authentication & onboarding polish (TEST BUILD)
+NightBudget v1.5.2 - Authentication & onboarding polish (TEST BUILD)
 
 Deploy together: index.html, style.css, script.js, payroll-engine.js, account.js.
 Do not upload the SQL file to GitHub Pages as an application file.
